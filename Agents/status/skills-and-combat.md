@@ -196,6 +196,7 @@ Part of [Status](../Status.md); what to build next in this area is in
   parser depth (28 live-wired formulas verified against C# parity and Gateway tests).
 - Warden shocks, failed freezes and ignite replacement now use their own ailment rules. See the combat roadmap.
 - Surveillance increases damage taken around each living totem. Replacing or moving a totem updates its own affected area.
+- Critical chance against enemies on Consecrated Ground accepts flat base and increased flask stats. Covered by automated combat tests.
 
 - Unarmed melee attacks apply Rigwald's Curse's claw-speed increase and Seven Teachings' final multiplier. The default
   attack's skill record uses the same speed as the server. Live attack timing remains to be checked.
