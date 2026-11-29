@@ -63,6 +63,7 @@ public static class CharacterStats
         // Calculated zero attributes are valid; legacy partial pool records may still need class defaults.
         public bool AttributesResolved { get; init; }
         public bool IgnoreAttributeRequirements { get; init; }
+        public (int Strength, int Dexterity, int Intelligence)? RequirementAttributes { get; init; }
         public bool FixedMovementVelocity { get; init; }
         public bool EvasionBasedOnWard { get; init; }
         public bool ImpalesNearbyEnemies { get; init; }
@@ -183,6 +184,7 @@ public static class CharacterStats
         public int HelmetGlovesArmourPct { get; init; }
         public int HelmetBootsEvasionPct { get; init; }
         public int GlovesBootsEnergyShieldPct { get; init; }
+        public (int Strength, int Dexterity, int Intelligence)? ResolvedAttributes { get; init; }
         public decimal EquipmentWard { get; init; }
         public decimal ShieldWard { get; init; }
         public decimal HelmetWard { get; init; }
@@ -257,7 +259,7 @@ public static class CharacterStats
             DexterityPct = b.Attributes.DexterityPct + b.DexterityPct + (long)b.AllAttributesPct,
             IntelligencePct = b.Attributes.IntelligencePct + b.IntelligencePct + (long)b.AllAttributesPct,
         };
-        var (str, dex, intel) = attributes.Apply((long)c.Strength + b.Strength,
+        var (str, dex, intel) = b.ResolvedAttributes ?? attributes.Apply((long)c.Strength + b.Strength,
             (long)c.Dexterity + b.Dexterity, (long)c.Intelligence + b.Intelligence);
         // These prohibitions remove only inherent grants. Final attributes still supply item group terms and
         // requirements; narrow and broad flags suppress their shared contribution once.
