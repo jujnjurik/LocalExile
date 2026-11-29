@@ -112,6 +112,7 @@ public static partial class Game
         public long PlayerStatSourcesEventRevision = -1;
         public long RequirementAttributeRevision = -1;
         public long SkillHooksRevision = -1;
+        public long AttributeResolutionEventRevision = -1;
     }
 
     // The pools from what they are built of now (a new Pools marks the steps that read them). Smaller pools hold no more
@@ -392,6 +393,16 @@ public static partial class Game
         }
         if (frame.BuffRows is { } buffRows && buffRows.Version != frame.BuffRowVersion)
             graph.MarkRule((int)PlayerStatStep.TailOffence);
+        long attributesRev = GameEvents.AttributeResolution.Revision;
+        if (frame.AttributeResolutionEventRevision != attributesRev)
+        {
+            if (frame.AttributeResolutionEventRevision >= 0)
+            {
+                EnsureConditionalItemPools(player);
+                graph.MarkRule((int)PlayerStatStep.Sources);
+            }
+            frame.AttributeResolutionEventRevision = attributesRev;
+        }
         runningFrame = frame;
         bool built;
         long statProbe = ConnectionPerformance.ProbeStart();
