@@ -368,9 +368,9 @@ public static partial class Game
         StatOf(playerStats, VsBlindedCriticalStat) is not (not 0 and var extra)
             ? null : AttackCriticalChanceWith(player, playerStats, extra + extraIncreasedCrit, release, hand, extraBaseCrit);
 
-    /// <summary>A hit's chances against a target on ground effects, worked out once from the chance's base: on
-    /// profane ground (+100% increased, PoB's SelfCritChance INC for enemies on Profane Ground), on consecrated ground with
-    /// Bottled Faith's increase (null without it), and on both (the increases add). Picked per target at the hit.</summary>
+    /// <summary>A hit's chances against targets on profane and consecrated ground, with variants for Blind.
+    /// Profane Ground and Blind contribute increased chance. Consecrated Ground can contribute increased or added
+    /// base chance from a flask. Calculate the variants with the source stats and select one at each hit.</summary>
     public readonly record struct GroundCritical(int? Profane, int? Consecrated, int? Both,
         int? BlindedProfane, int? BlindedConsecrated, int? BlindedBoth)
     {
@@ -387,30 +387,34 @@ public static partial class Game
 
     public sealed record PoisonedCritical(int? Chance, int? Blinded, GroundCritical Ground);
 
-    static GroundCritical GroundCriticalWith(Player player, Func<long, int?> with, int blinded, int poisoned,
-        IReadOnlyDictionary<uint, int>? stats = null)
+    // with(increase, addedBase): the chance with that added increase (percent) and added base chance (permyriad). The
+    // added base comes only from the flask on Consecrated Ground, so only the consecrated variants pass it.
+    static GroundCritical GroundCriticalWith(Player player, Func<long, int, int?> with, int blinded, int poisoned,
+        IReadOnlyDictionary<uint, int>? stats = null, bool includeBase = true)
     {
         int consecrated = UtilityFlaskStat(player, FlaskGrounds.VsConsecratedCriticalStat);
+        int consecratedBase = includeBase ? UtilityFlaskStat(player, FlaskGrounds.VsConsecratedBaseCriticalStat) : 0;
+        bool hasConsecrated = consecrated > 0 || consecratedBase != 0;
         GroundCritical Chances(long increase)
         {
             long profane = FlaskGrounds.ProfaneCritIncrease;
-            return new(with(increase + profane), consecrated > 0 ? with(increase + consecrated) : null,
-                consecrated > 0 ? with(increase + profane + consecrated) : null,
-                blinded != 0 ? with(increase + profane + blinded) : null,
-                blinded != 0 && consecrated > 0 ? with(increase + consecrated + blinded) : null,
-                blinded != 0 && consecrated > 0 ? with(increase + profane + consecrated + blinded) : null);
+            return new(with(increase + profane, 0), hasConsecrated ? with(increase + consecrated, consecratedBase) : null,
+                hasConsecrated ? with(increase + profane + consecrated, consecratedBase) : null,
+                blinded != 0 ? with(increase + profane + blinded, 0) : null,
+                blinded != 0 && hasConsecrated ? with(increase + consecrated + blinded, consecratedBase) : null,
+                blinded != 0 && hasConsecrated ? with(increase + profane + consecrated + blinded, consecratedBase) : null);
         }
         stats ??= CharacterPlayerStats(player);
         int chilled = StatOf(stats, Stat.GlobalCriticalStrikeChancePlusPctVsChilledEnemies);
         GroundCritical WithChill(long increase) => Chances(increase) with
         {
-            Chilled = chilled == 0 ? null : new(with(increase + chilled),
-                blinded == 0 ? null : with(increase + chilled + blinded), Chances(increase + chilled)),
+            Chilled = chilled == 0 ? null : new(with(increase + chilled, 0),
+                blinded == 0 ? null : with(increase + chilled + blinded, 0), Chances(increase + chilled)),
         };
         return WithChill(0) with
         {
-            Poisoned = poisoned == 0 ? null : new(with(poisoned),
-                blinded == 0 ? null : with((long)poisoned + blinded), WithChill(poisoned)),
+            Poisoned = poisoned == 0 ? null : new(with(poisoned, 0),
+                blinded == 0 ? null : with((long)poisoned + blinded, 0), WithChill(poisoned)),
             MoreVsLowLife = StatOf(stats, Stat.AssassinatePassiveCriticalStrikeChanceVsEnemiesOnLowLifePlusPctFinal),
             MoreVsOtherLife = StatOf(stats, Stat.AssassinCriticalStrikeChancePlusPctFinalVsEnemiesNotOnLowLife),
         };
@@ -434,9 +438,11 @@ public static partial class Game
 
     internal static GroundCritical AttackCriticalChanceVsGround(Player player, IReadOnlyDictionary<uint, int> playerStats, bool release,
         AttackHand hand, int extraBaseCrit, long extraIncreasedCrit = 0) =>
-        GroundCriticalWith(player, extra => AttackCriticalChanceWith(player, playerStats, extra + extraIncreasedCrit, release, hand, extraBaseCrit), StatOf(playerStats, VsBlindedCriticalStat), StatOf(playerStats, Stat.CriticalStrikeChancePlusPctVsPoisonedEnemies), playerStats);
+        GroundCriticalWith(player, (increase, addedBase) => AttackCriticalChanceWith(player, playerStats,
+            increase + extraIncreasedCrit, release, hand, ActorScale.Saturate((long)extraBaseCrit + addedBase)),
+            StatOf(playerStats, VsBlindedCriticalStat), StatOf(playerStats, Stat.CriticalStrikeChancePlusPctVsPoisonedEnemies), playerStats);
 
-    static int? AttackCriticalChanceWith(Player player, IReadOnlyDictionary<uint, int> playerStats, long extra, bool release,
+    static int AttackCriticalChanceWith(Player player, IReadOnlyDictionary<uint, int> playerStats, long extra, bool release,
         AttackHand hand, int extraBaseCrit = 0)
     {
         var weapon = WeaponProfileFor(player, activeSet: true);
@@ -464,7 +470,11 @@ public static partial class Game
         SpellCriticalChanceVsGround(player, with, 0);
 
     public static GroundCritical SpellCriticalChanceVsGround(Player player, Func<long, int> with, int blinded) =>
-        GroundCriticalWith(player, extra => with(extra), blinded, player.Pools.VsPoisonedCriticalPct);
+        GroundCriticalWith(player, (increase, _) => with(increase), blinded, player.Pools.VsPoisonedCriticalPct, includeBase: false);
+
+    /// <summary>The chance callback receives added increase (percent) and added base chance (permyriad).</summary>
+    public static GroundCritical SpellCriticalChanceVsGround(Player player, Func<long, int, int> with, int blinded = 0) =>
+        GroundCriticalWith(player, (increase, addedBase) => with(increase, addedBase), blinded, player.Pools.VsPoisonedCriticalPct);
 
     // A supported gem's chances against a target on the player's grounds (GroundCritical).
     public static GroundCritical SupportedCriticalChanceVsGround(Player player, ushort skillId, bool release, int? weaponCritical = null) =>
@@ -472,7 +482,8 @@ public static partial class Game
 
     static GroundCritical SupportedCriticalChanceVsGround(Player player, ushort skillId, bool release,
         int? weaponCritical, long extraIncrease, int extraBaseCrit = 0, IReadOnlyDictionary<uint, int>? stats = null) =>
-        GroundCriticalWith(player, extra => SupportedCriticalChanceFor(player, skillId, release, extra + extraIncrease, weaponCritical, extraBaseCrit),
+        GroundCriticalWith(player, (increase, addedBase) => SupportedCriticalChanceFor(player, skillId, release,
+            increase + extraIncrease, weaponCritical, ActorScale.Saturate((long)extraBaseCrit + addedBase)),
             player.Pools.VsBlindedCriticalPct, player.Pools.VsPoisonedCriticalPct, stats);
 
     // damage_taken_+%_from_blinded_enemies (PoB DamageTaken INC, "from Blinded Enemies") for a Blinded monster's hits, where
