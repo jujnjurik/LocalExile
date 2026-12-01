@@ -117,6 +117,11 @@ public static class UtilityFlasks
         (Stat.LocalUniqueFlaskItemQuantityPlusPctWhileHealing, Stat.BaseItemFoundQuantityPlusPct, 1, false),
         (Stat.LocalUniqueFlaskLightRadiusPlusPctWhileHealing, Stat.LightRadiusPlusPct, 1, false),
         (Stat.LocalUniqueFlaskResistAllElementsPctDuringFlaskEffect, Stat.BaseResistAllElementsPct, 1, false),
+        // "+N% to all maximum Elemental Resistances" while healing: the pools add these to the base maximum (Apply) and
+        // RawStats publishes them to the client.
+        (Stat.LocalUniqueFlaskAdditionalMaximumAllElementalResistancesPctWhileHealing, Stat.BaseMaximumFireDamageResistancePct, 1, false),
+        (Stat.LocalUniqueFlaskAdditionalMaximumAllElementalResistancesPctWhileHealing, Stat.BaseMaximumColdDamageResistancePct, 1, false),
+        (Stat.LocalUniqueFlaskAdditionalMaximumAllElementalResistancesPctWhileHealing, Stat.BaseMaximumLightningDamageResistancePct, 1, false),
         // Bottled Faith: increased critical strike chance against enemies on consecrated ground (Game.CriticalChanceOn),
         // and the increased damage taken that consecrated ground created during the effect applies (FlaskGrounds).
         (Stat.LocalUniqueFlaskCriticalStrikeChancePlusPctVsEnemiesOnConsecratedGroundDuringFlaskEffect,
