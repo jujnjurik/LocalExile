@@ -117,6 +117,8 @@ public static class PlayerHitDamage
                 }
                 if (melee && additional.AdditionalMeleePhysicalMorePct != 0)
                     range = range.Scale(Math.Max(0, 1 + additional.AdditionalMeleePhysicalMorePct / 100d));
+                if (melee && additional.UnarmedMeleePhysicalMorePct != 0)
+                    range = range.Scale(Math.Max(0, 1 + additional.UnarmedMeleePhysicalMorePct / 100d));
                 if (melee && additional.MeleePhysicalMorePct != 0)
                     range = range.Scale(Math.Max(0, 1 + additional.MeleePhysicalMorePct / 100d));
             }
@@ -206,6 +208,8 @@ public readonly record struct HitIncreases(int Physical = 0, int Elemental = 0,
     public int MeleePhysicalMorePct { get; init; }
     /// <summary>A second, independently multiplied more/less melee physical modifier supplied by the caller.</summary>
     public int AdditionalMeleePhysicalMorePct { get; init; }
+    /// <summary>More melee physical damage of attacks made without a weapon (Facebreaker), multiplied independently.</summary>
+    public int UnarmedMeleePhysicalMorePct { get; init; }
     public (DamageTypeHistory History, int Percent) MaximumMore { get; init; }
     public int AttackMorePct { get; init; }
     public int Fire { get; init; }
