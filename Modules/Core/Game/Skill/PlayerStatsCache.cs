@@ -106,6 +106,7 @@ public static partial class Game
         public long StatsEventRevision = -1;
         public long PlayerStatSourcesEventRevision = -1;
         public long AttributeResolutionEventRevision = -1;
+        public long DerivedStatsEventRevision = -1;
     }
 
     // The pools from what they are built of now (a new Pools marks the steps that read them). Smaller pools hold no more
@@ -356,6 +357,13 @@ public static partial class Game
                 graph.MarkRule((int)PlayerStatStep.Sources);
             }
             frame.AttributeResolutionEventRevision = attributesRev;
+        }
+        // A module's derived stats (GameEvents.DerivedStats) are added or removed by subscribing: re-run the step that applies them.
+        long derivedRev = GameEvents.DerivedStats.Revision;
+        if (frame.DerivedStatsEventRevision != derivedRev)
+        {
+            if (frame.DerivedStatsEventRevision >= 0) graph.MarkRule((int)PlayerStatStep.TailOffence);
+            frame.DerivedStatsEventRevision = derivedRev;
         }
         runningFrame = frame;
         bool built;
