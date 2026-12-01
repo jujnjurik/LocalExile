@@ -175,6 +175,8 @@ public static class CharacterStats
         public bool NoEnergyShieldFromIntelligence { get; init; }
         public bool EnergyShieldAdditiveModifiersInsteadApplyToWard { get; init; }
         public int GlobalDefencesPct { get; init; }
+        /// <summary>N% melee physical damage per complete 10 Strength instead of the inherent 1% per 5 (see DamageStats.StrengthDamageBonus).</summary>
+        public int StrengthDamagePerTenInstead { get; init; }
         public int LifeToEnergyShieldPct { get; init; }
         public int EvasionPerTenMaximumLife { get; init; }
         public int ArmourStrengthDivisor { get; init; }
@@ -434,7 +436,8 @@ public static class CharacterStats
         return new(level, life, mana, accuracy, ExperienceFor(level),
             Armour: armour, ArmourPct: armourPct, Evasion: evasion, EvasionPct: evasionPct,
             EnergyShieldPct: energyShieldPct, EnergyShield: energyShield,
-            MeleePhysicalDamagePct: (int)Math.Clamp((b.NoStrengthBonuses ? 0L : (str + (long)b.MeleeDamageBonusAttributesFromJewels) / 5)
+            MeleePhysicalDamagePct: (int)Math.Clamp(
+                (long)DamageStats.StrengthDamageBonus(str + (long)b.MeleeDamageBonusAttributesFromJewels, b.NoStrengthBonuses, b.StrengthDamagePerTenInstead)
                 + b.MeleePhysicalDamagePct, int.MinValue, int.MaxValue),
             Strength: str, Dexterity: dex, Intelligence: intel,
             FireResistance: BaseResistance + b.FireResistance, ColdResistance: BaseResistance + b.ColdResistance,
