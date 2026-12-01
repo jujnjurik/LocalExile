@@ -1905,18 +1905,22 @@ public static partial class Game
         // darts: +19% became −52%).
         // Every such stat multiplies (a tether's tethered_movement_speed_+%_final, Bear Trap's
         // bear_trap_movement_speed_+%_final, Toxic Rain's vines'); no_movement_speed (Bear Trap's beartrap_debuff) stops it.
-        foreach (uint finalKey in BuffRows.FinalMovementKeys)
-            if (sources.GetValueOrDefault(finalKey) is int slowFinal and not 0)
-                bonus = bonus with { MovementVelocityPct = (int)Math.Round((100.0 + bonus.MovementVelocityPct) * Math.Max(0, 100 + slowFinal) / 100) - 100 };
         int fixedMovement = EquipmentInput(Stat.MovementSpeedIsPctOfBase);
-        if (fixedMovement > 0)
-            bonus = bonus with { MovementVelocityPct = fixedMovement - 100 };
-        if (Stat.NoMovementSpeed is var stopKey && sources.GetValueOrDefault(stopKey) > 0)
-            bonus = bonus with { MovementVelocityPct = -100 };
-        // "Movement Speed cannot be modified to below Base Value" (PoB CalcDefence: max(mod, 1)). The client bounds
-        // movement_velocity_+% below by 0 instead of -100 from the same raw flag (0x142523780).
-        if (EquipmentInput(Stat.MovementSpeedCannotBeReducedBelowBase) != 0)
-            bonus = bonus with { MovementVelocityPct = Math.Max(0, bonus.MovementVelocityPct) };
+        // The final stage runs on the finished pools (below), so that terms that need the final Evasion Rating or a module's
+        // input join the increased sum first and are then multiplied, fixed, stopped and limited like every other one.
+        int FinalMovement(long increased)
+        {
+            int speed = ActorScale.Saturate(increased);
+            foreach (uint finalKey in BuffRows.FinalMovementKeys)
+                if (sources.GetValueOrDefault(finalKey) is int slowFinal and not 0)
+                    speed = (int)Math.Round((100.0 + speed) * Math.Max(0, 100 + slowFinal) / 100) - 100;
+            if (fixedMovement > 0) speed = fixedMovement - 100;
+            if (Stat.NoMovementSpeed is var stopKey && sources.GetValueOrDefault(stopKey) > 0) speed = -100;
+            // "Movement Speed cannot be modified to below Base Value" (PoB CalcDefence: max(mod, 1)). The client bounds
+            // movement_velocity_+% below by 0 instead of -100 from the same raw flag (0x142523780).
+            if (EquipmentInput(Stat.MovementSpeedCannotBeReducedBelowBase) != 0) speed = Math.Max(0, speed);
+            return speed;
+        }
         if (player.God)
             bonus = bonus with { Strength = bonus.Strength + 1000, Dexterity = bonus.Dexterity + 1000, Intelligence = bonus.Intelligence + 1000,
                 Life = bonus.Life + 10_000, AttackSpeedPct = bonus.AttackSpeedPct + 1000 };
@@ -2191,6 +2195,7 @@ public static partial class Game
         if (EquipmentInput(Stat.KeystoneMedvedsExchange) != 0)
             pools = pools with { Ward = (uint)(pools.Ward * 60L / 100) };
         player.Ward.SetMaximum(player.PlayerLife > 0 ? pools.Ward : 0);
+        pools = pools with { MovementVelocityPct = FinalMovement(bonus.MovementVelocityPct) };
         return pools with
         {
             IgnoreAttributeRequirements = ignoreAttributeRequirements,
