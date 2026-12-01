@@ -103,7 +103,7 @@ public sealed class LeechSession
         vaalPact = get(Stat.KeystoneVaalPact) != 0;
         LifeOnIgnite = recoverLife && !vaalPact ? get(Stat.RecoverXLifeOnEnemyIgnited) : 0;
         equippedClaws = Math.Clamp(equippedClaws, 0, 2);
-        double commonInstant = (double)get(Stat.LeechPctIsInstant)
+        double commonInstant = (get(Stat.LeechIsInstant) != 0 ? 100 : (double)get(Stat.LeechPctIsInstant))
             + (equippedClaws > 0 ? get(Stat.LeechPctIsInstantWhileWieldingClaw) : 0);
         var lifeReplacement = replacement(Stat.VirtualLifeLeechPctIsInstant);
         var manaReplacement = replacement(Stat.VirtualManaLeechPctIsInstant);
