@@ -100,7 +100,20 @@ public static class DamageStats
     /// <summary>Strength's damage bonus as PoB's actor.strDmgBonus does it: floor(Strength / 5), 0 with
     /// gain_no_inherent_bonus_from_strength.</summary>
     public static double StrengthDamageBonus(Func<uint, int> get) =>
-        get(Stat.GainNoInherentBonusFromStrength) != 0 ? 0 : Math.Max(0, get(Stat.Strength)) / 5;
+        StrengthDamageBonus(get(Stat.Strength), get(Stat.GainNoInherentBonusFromStrength) != 0, get(StrengthDamagePerTenInstead));
+
+    public const uint StrengthDamagePerTenInstead = Stat.StrengthDamageBonusGrantsMeleePhysicalDamagePlus3PctPer10StrengthInstead;
+
+    /// <summary>Strength's damage bonus: floor(Strength / 5), or N for each complete 10 Strength with
+    /// strength_damage_bonus_grants_melee_physical_damage_+3%_per_10_strength_instead N (N of 2 or more; 1 is the flag
+    /// alone and changes nothing). Zero when the inherent bonus is removed, whatever the item says. The melee physical
+    /// pool and the Iron Will / Iron Grip bonuses both come from here.</summary>
+    public static int StrengthDamageBonus(int strength, bool noInherent, int perTenInstead)
+    {
+        if (noInherent) return 0;
+        long s = Math.Max(0, strength);
+        return perTenInstead >= 2 ? (int)Math.Min(int.MaxValue, perTenInstead * (s / 10)) : (int)(s / 5);
+    }
 
     /// <summary>"Attack skills have added lightning damage equal to % of maximum mana" (Stats.dat row 11881, client key
     /// 11882): PassiveSkills.dat graph id 22720, Whisperer "we know all", grants row 11881 with the value 6.</summary>
