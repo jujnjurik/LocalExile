@@ -752,6 +752,11 @@ public static class GameEvents
     /// attributes: a module turns its own per-attribute stats into the ordinary pool stats they are, on the sources. Only the
     /// pools take the change.</summary>
     public static readonly GameEvent<Action<Player, Dictionary<uint, int>, (int Strength, int Dexterity, int Intelligence)>> PoolSources = new();
+    /// <summary>Increased movement speed, in percent, a module adds to the pools being built, with the finished pools (final
+    /// Evasion Rating, Life, ...) and the sources: it joins the increased sum, so the final multipliers, fixed speed, no
+    /// movement and the below-base limit apply to it, and every movement path sees it. Called on every build; return 0 for
+    /// none. Its inputs must be pool inputs (a timed or per-event input needs its own rebuild trigger).</summary>
+    public static readonly GameEvent<Func<Player, IReadOnlyDictionary<uint, int>, CharacterStats.Pools, int>> MovementSpeedIncrease = new();
     /// <summary>The player's stats once the final attributes and the pools are in them, before the offence rows: a module derives
     /// its own stats on the map, from the map alone (a stat rule's view: the rule runs again when what was read changes).</summary>
     public static readonly GameEvent<Action<Player, StatMap>> DerivedStats = new();

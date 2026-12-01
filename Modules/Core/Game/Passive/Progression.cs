@@ -1575,6 +1575,22 @@ public static partial class Game
         }
     }
 
+    /// <summary>The cap of retail's "1% increased Movement Speed per X Evasion Rating, up to 75%". A module may lift it for
+    /// one item through <see cref="GameEvents.MovementSpeedIncrease"/>.</summary>
+    public const int MovementPerEvasionCap = 75;
+
+    /// <summary>The increased movement speed with the terms that need the finished pools: 1% per X final Evasion Rating
+    /// (<c>movement_velocity_+1%_per_x_evasion_rating</c>, capped at <see cref="MovementPerEvasionCap"/>) and what a module adds.</summary>
+    static long MovementIncrease(Player player, IReadOnlyDictionary<uint, int> sources, CharacterStats.Pools pools, int increased)
+    {
+        long sum = increased;
+        if (sources.GetValueOrDefault(Stat.MovementVelocityPlus1PctPerXEvasionRating) is > 0 and int per)
+            sum += Math.Clamp(pools.Evasion / per, 0, MovementPerEvasionCap);
+        if (GameEvents.MovementSpeedIncrease.Any)
+            foreach (var run in GameEvents.MovementSpeedIncrease.For(player)) sum += run(player, sources, pools);
+        return sum;
+    }
+
     public sealed record StatSourcesResult(StatSourcesKey Key, Dictionary<uint, int> Sources, AttributeModifiers Attributes,
         HashSet<uint> Inactive, List<ItemModStats.Worn> Worn, long ItemExtraModsRevision = 0, long GrantedPassivesRevision = 0)
     {
@@ -2195,7 +2211,7 @@ public static partial class Game
         if (EquipmentInput(Stat.KeystoneMedvedsExchange) != 0)
             pools = pools with { Ward = (uint)(pools.Ward * 60L / 100) };
         player.Ward.SetMaximum(player.PlayerLife > 0 ? pools.Ward : 0);
-        pools = pools with { MovementVelocityPct = FinalMovement(bonus.MovementVelocityPct) };
+        pools = pools with { MovementVelocityPct = FinalMovement(MovementIncrease(player, sources, pools, bonus.MovementVelocityPct)) };
         return pools with
         {
             IgnoreAttributeRequirements = ignoreAttributeRequirements,

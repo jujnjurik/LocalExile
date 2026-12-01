@@ -335,6 +335,7 @@ public static partial class Game
         public bool HasBeastCompanions;
         public long ItemStatRevision = GameEvents.ItemStatSources.Revision;
         public long AttributeResolutionRevision = GameEvents.AttributeResolution.Revision;
+        public long MovementSpeedRevision = GameEvents.MovementSpeedIncrease.Revision;
     }
 
     static readonly Store<Player, ConditionalItemPoolState> ConditionalItemPools = new();
@@ -442,8 +443,10 @@ public static partial class Game
         var elusive = ElusivePanelState(player);
         long itemStatRevision = GameEvents.ItemStatSources.Revision;
         long attributeResolutionRevision = GameEvents.AttributeResolution.Revision;
+        long movementSpeedRevision = GameEvents.MovementSpeedIncrease.Revision;
         bool providersChanged = state.ItemStatRevision != itemStatRevision
-            || state.AttributeResolutionRevision != attributeResolutionRevision;
+            || state.AttributeResolutionRevision != attributeResolutionRevision
+            || state.MovementSpeedRevision != movementSpeedRevision;
         // Fast path: when equipment, passives, level, god mode, and StatSourcesCache are unchanged, and no worn item
         // or allocated passive carries a conditional pool modifier or beast companion, skip rebuilding EquipmentStatSources on every incoming hit.
         // The poison count is compared against the pools' own record (AppliedPoisonStacks), not the cached key:
@@ -468,6 +471,7 @@ public static partial class Game
             return false;
         state.ItemStatRevision = itemStatRevision;
         state.AttributeResolutionRevision = attributeResolutionRevision;
+        state.MovementSpeedRevision = movementSpeedRevision;
         EquipmentStatSources(player, EquipmentForStats(player));
         ReconcileBeastCompanionsLocked(player);
         var current = player.StatSourcesCache;
