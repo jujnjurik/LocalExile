@@ -2554,6 +2554,7 @@ public static partial class Game
                 || Get(Stat.NoEnergyShield) != 0,
             NoEnergyShieldFromIntelligence = Get(Stat.KeystoneSolipsism) != 0,
             GlobalDefencesPct = globalDefencesPct,
+            StrengthDamagePerTenInstead = Get(DamageStats.StrengthDamagePerTenInstead),
             EnergyShieldAdditiveModifiersInsteadApplyToWard = Get(Stat.EnergyShieldAdditiveModifiersInsteadApplyToWard) != 0,
         };
     }
