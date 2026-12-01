@@ -145,6 +145,18 @@ public sealed class RecentEvents
         if (changed) Changed?.Invoke();
     }
 
+    /// <summary>A committed placement still counts for combined modifiers; only traps update the trap record.</summary>
+    public void RecordSkillPlacement(double now, bool mine)
+    {
+        bool changed;
+        lock (gate)
+        {
+            changed = RecordLocked(StatConditions.PlacedTrapOrMine, now, null);
+            if (!mine) changed |= RecordLocked(StatConditions.PlacedTrap, now, null);
+        }
+        if (changed) Changed?.Invoke();
+    }
+
     bool RecordLocked(string key, double now, double? seconds)
     {
         bool happened = HappenedLocked(key, now);

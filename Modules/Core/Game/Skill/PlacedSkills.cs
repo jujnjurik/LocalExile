@@ -640,7 +640,7 @@ public static partial class Game
                     committed = true;
                 }
                 if (!committed) return null;
-                player.RecentEvents.Record(StatConditions.PlacedTrapOrMine, now);
+                player.RecentEvents.RecordSkillPlacement(now, admission.Mine);
                 PhaseRunOnSkillUse(player, admission.Skill);
                 WitheringStepOnSkillUse(player, admission.Skill);
                 RecordAcceptedGemUse(player, gem.Effect, clamped);
