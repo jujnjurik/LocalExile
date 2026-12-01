@@ -42,7 +42,7 @@ public static class RageStats
     {
         int divisor = get(Stat.Regenerate1RagePerXLifeRegeneration);
         if (divisor <= 0) return 0;
-        return Math.Max(0, PanelStats.LifeRegeneration(get, maxLife, maxEnergyShield).Life / divisor);
+        return Math.Max(0, PanelStats.LifeRegeneration(get, maxLife, maxEnergyShield, measureUnappliedLifeRegeneration: true).Life / divisor);
     }
 
     internal static double ManaRegenerationPerMinute(Player player, Func<uint, int> get)

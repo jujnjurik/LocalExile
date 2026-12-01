@@ -31,4 +31,15 @@ public class RageFromLifeRegenerationTests
         Assert.Equal(0, RageStats.LifeRegenerationPerMinute(Stats([.. baseStats, (Stat.NoLifeRegeneration, 1)]), 1000, 0));
         Assert.Equal(0, RageStats.LifeRegenerationPerMinute(Stats([.. baseStats, (Stat.KeystoneZealotsOath, 1)]), 1000, 500));
     }
+
+    [Fact]
+    public void Suppressed_regeneration_does_not_restore_life_but_still_generates_rage()
+    {
+        var get = Stats((Stat.Regenerate1RagePerXLifeRegeneration, 90),
+            (Stat.BaseLifeRegenerationRatePerMinute, 5400), (Stat.LifeRecoveryFromRegenerationIsNotApplied, 1));
+        Assert.Equal(0, PanelStats.LifeRegeneration(get, 1000).Life);
+        Assert.DoesNotContain(PanelStats.Recovery(get, 1000, 500), row => row.Stat == Stat.LifeRecoveryPerMinute);
+        Assert.Equal(60, RageStats.LifeRegenerationPerMinute(get, 1000, 0), 6);
+    }
+
 }

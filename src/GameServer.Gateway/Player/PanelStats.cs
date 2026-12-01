@@ -599,6 +599,10 @@ public static class PanelStats
         get(Stat.MapPlayersNoRegenerationIncludingEs) != 0 || get(Stat.NoLifeRegeneration) != 0
         || get(Stat.CannotRecoverLife) != 0;
 
+    /// <summary>Whether calculated regeneration restores the Life pool. Effects that use its rate can still read it.</summary>
+    public static bool SuppressLifeRecoveryFromRegeneration(Func<uint, int> get) =>
+        get(Stat.LifeRecoveryFromRegenerationIsNotApplied) != 0;
+
     /// <summary>Ordinary Life regeneration increases and recovery increases are distinct multiplicative buckets.
     /// Shared with the expiry-aware Fortification recovery writer so its added source follows the same rules.</summary>
     public static double LifeRegenerationMultiplier(Func<uint, int> get) =>
@@ -635,7 +639,7 @@ public static class PanelStats
         LifeRegeneration(get, maxLife, 0, 1);
 
     public static (double Life, double EnergyShield) LifeRegeneration(Func<uint, int> get, uint maxLife,
-        uint maxEnergyShield, double lifeRegenerationFactor = 1)
+        uint maxEnergyShield, double lifeRegenerationFactor = 1, bool measureUnappliedLifeRegeneration = false)
     {
         if (LifeRegenerationBlocked(get)) return (0, 0);
         double flatLife = get(Stat.BaseLifeRegenerationRatePerMinute)
@@ -665,7 +669,7 @@ public static class PanelStats
             if (PiousPathActive(get))
                 es += lifeBeforeRecovery * Math.Max(0, 1 + get(Stat.EnergyShieldRecoveryRatePlusPct) / 100.0) * MapRecoveryMultiplier(get);
         }
-        return (life, es);
+        return (measureUnappliedLifeRegeneration || !SuppressLifeRecoveryFromRegeneration(get) ? life : 0, es);
     }
 
     /// <summary>
