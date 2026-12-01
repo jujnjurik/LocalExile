@@ -565,7 +565,7 @@ public static class PanelStats
     {
         var result = new List<(uint, int)>();
         var (regeneration, _) = LifeRegeneration(get, maxLife, maxEnergyShield, lifeRegenerationFactor);
-        double life = get(Stat.KeystoneVaalPact) != 0 ? 0 : regeneration;
+        double life = get(Stat.KeystoneVaalPact) != 0 || LifeRecoveryFromRegenerationNotApplied(get) ? 0 : regeneration;
         if (life != 0)
         {
             result.Add((Stat.TotalLifeRecoveryPerMinuteFromRegeneration, RecoveryValue(life)));
@@ -619,6 +619,16 @@ public static class PanelStats
     /// the same stat under its item modifier name.</summary>
     public static bool ZealotsOath(Func<uint, int> get) =>
         get(Stat.KeystoneZealotsOath) != 0 || get(Stat.RegenerateEnergyShieldInsteadOfLife) != 0;
+
+    /// <summary>life_recovery_from_regeneration_is_not_applied (Kaom's Spirit): Life regeneration is still worked out
+    /// (Rage, the Energy Shield shares and Zealot's Oath read it) but none of it is recovered as Life.</summary>
+    public static bool LifeRecoveryFromRegenerationNotApplied(Func<uint, int> get) =>
+        get(Stat.LifeRecoveryFromRegenerationIsNotApplied) != 0;
+
+    /// <summary>Whether regeneration is committed to the Life pool: not under Zealot's Oath (it goes to Energy Shield) and
+    /// not with <see cref="LifeRecoveryFromRegenerationNotApplied"/>.</summary>
+    public static bool RegenerationRecoversLife(Func<uint, int> get) =>
+        !ZealotsOath(get) && !LifeRecoveryFromRegenerationNotApplied(get);
 
     /// <summary>Whether Pious Path's Consecrated Ground Life-regeneration-to-Energy-Shield mirror is active.</summary>
     public static bool PiousPathActive(Func<uint, int> get) =>
