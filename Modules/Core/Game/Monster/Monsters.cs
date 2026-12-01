@@ -3224,6 +3224,11 @@ public static partial class Game
         if (outcome is not null) MapEssences.MiseryOnAttack(player, m, player);
     }
 
+    /// <summary>Whether a monster may leech Life from this player's hits (<c>cannot_have_life_leeched_from</c> on the
+    /// player's gear: "Monsters cannot Leech Life from You").</summary>
+    internal static bool MonsterMayLeechFrom(IReadOnlyDictionary<uint, int> playerStats) =>
+        playerStats.GetValueOrDefault(Stat.CannotHaveLifeLeechedFrom) == 0;
+
     static int DamageTakenFromMonster(SpawnedMonster? monster, IReadOnlyDictionary<uint, int> stats)
     {
         if (monster?.Variety is not { } variety) return 0;
@@ -3597,7 +3602,7 @@ public static partial class Game
         // Monster on-hit charge gains (of Frenzy, of Power, species charge-on-hit, of Enervation).
         MonsterChargesOnHitDealtLocked(player, id, m, spellHit, blocked, now, player.IncomingHitRandom);
         if (!blocked && a.GrantsFrenzyOnHit) GrantMonsterChargeLocked(player.Area, id, m, ChargeType.Frenzy, now);
-        if (!blocked) LeechFromMonsterHit(m, now, damage, attackHit ? physicalDamage : 0);
+        if (!blocked && MonsterMayLeechFrom(stats)) LeechFromMonsterHit(m, now, damage, attackHit ? physicalDamage : 0);
         RecordIncomingHitLocked(player, now, spellHit, blocked, suppressed, lifeDamage, damage > 0, monsterCritical,
             projectile: projectile, attack: attackHit, attacker: m, fireDamage: Math.Clamp(fireDamage, 0, Math.Max(0, damage)));
         BarkskinOnEnemyHitLocked(player, attackHit, spellHit, now, stats);
