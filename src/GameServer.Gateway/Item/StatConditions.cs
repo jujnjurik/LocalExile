@@ -735,7 +735,7 @@ public static class StatConditions
         GainedEnduranceCharge = "gained_endurance_charge",
         BlockedAttack = "blocked_attack", BlockedSpell = "blocked_spell", ShockedEnemy = "shocked_enemy", IgnitedEnemy = "ignited_enemy";
     public const string ChilledEnemy = "chilled_enemy", PlacedTrapOrMine = "placed_trap_or_mine",
-        TriggeredTrap = "triggered_trap";
+        PlacedTrap = "placed_trap", TriggeredTrap = "triggered_trap";
 
     /// <summary>
     /// The condition of one stat id against one subject.
