@@ -24,7 +24,12 @@ public sealed class GemSupports
     {
         public int[] AddedMinionTypes { get; init; } = [];
     }
-    public sealed record Candidate(int Effect, int Level, int Quality, int Socket);
+    public sealed record Candidate(int Effect, int Level, int Quality, int Socket)
+    {
+        /// <summary>Stat values taken from the granting item's own roll that replace the per-level stat of the same key
+        /// (null for gems and for supports whose per-level stats are the whole story).</summary>
+        public IReadOnlyDictionary<uint, int>? StatOverrides { get; init; }
+    }
     public sealed record Applied(Candidate Gem, Effect Effect, uint PerLevel, int CostMultiplier,
         IReadOnlyList<(uint Key, int Value)> Stats);
     readonly Effect[] _effects;
@@ -72,7 +77,18 @@ public sealed class GemSupports
                     int value = itemMod.Values[index];
                     if (!(stat.Min == 1 && stat.Max == 1 && value == 1 && grant.Level > 1)) level = value;
                 }
-                if (level > 0) yield return new(grant.Effect, level, 0, source++);
+                // The pseudo-support behind "socketed curse gems have N% reduced reservation" carries a fixed per-level value
+                // (30 or 80); the item's rolled display value (-30, -50, -80) is the real number.
+                IReadOnlyDictionary<uint, int>? overrides = null;
+                if (Of(grant.Effect) is { Id: "SupportReducedReservationOfCursesUnique" })
+                    for (int j = 0; j < mod.Stats.Count && j < itemMod.Values.Count; j++)
+                        if (mod.Stats[j].Id == Stat.LocalDisplaySocketedCurseGemsHaveManaReservationPlusPct)
+                        {
+                            overrides = new Dictionary<uint, int>
+                                { [Stat.CurseAuraSkillsReservationEfficiencyPlusPct] = -itemMod.Values[j] };
+                            break;
+                        }
+                if (level > 0) yield return new(grant.Effect, level, 0, source++) { StatOverrides = overrides };
             }
             // Forbidden Shako: the mod rolls which support it grants ("Socketed Gems are Supported by Level {0} {1}",
             // display_indexable_support): local_random_support_gem_index[_1] is an IndexableSupportGems Index, and the
@@ -191,10 +207,15 @@ public sealed class GemSupports
         foreach (var c in all.OrderBy(c => c.Gem.Socket))
             if (CompatibleTypes(c.Effect, types, minionTypes, weaponClass, allOneHandMelee)
                 && Level(c.Gem.Effect, c.Gem.Level) is { } level)
-                result.Add(new(c.Gem, c.Effect, level.Row, level.Cost,
-                    skills.EffectStats(c.Gem.Effect, c.Gem.Level, c.Gem.Quality)));
+                result.Add(new(c.Gem, c.Effect, level.Row, level.Cost, WithOverrides(c.Gem,
+                    skills.EffectStats(c.Gem.Effect, c.Gem.Level, c.Gem.Quality))));
         return result;
     }
+
+    static IReadOnlyList<(uint Key, int Value)> WithOverrides(Candidate gem, IReadOnlyList<(uint Key, int Value)> stats) =>
+        gem.StatOverrides is { } overrides
+            ? [.. stats.Select(stat => overrides.TryGetValue(stat.Key, out int value) ? (stat.Key, value) : stat)]
+            : stats;
 
     int Family(Effect e)
     {
