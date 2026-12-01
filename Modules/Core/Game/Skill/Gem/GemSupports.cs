@@ -24,7 +24,10 @@ public sealed class GemSupports
     {
         public int[] AddedMinionTypes { get; init; } = [];
     }
-    public sealed record Candidate(int Effect, int Level, int Quality, int Socket);
+    public sealed record Candidate(int Effect, int Level, int Quality, int Socket)
+    {
+        public int? CurseReservationEfficiency { get; init; }
+    }
     public sealed record Applied(Candidate Gem, Effect Effect, uint PerLevel, int CostMultiplier,
         IReadOnlyList<(uint Key, int Value)> Stats);
     readonly Effect[] _effects;
@@ -72,7 +75,16 @@ public sealed class GemSupports
                     int value = itemMod.Values[index];
                     if (!(stat.Min == 1 && stat.Max == 1 && value == 1 && grant.Level > 1)) level = value;
                 }
-                if (level > 0) yield return new(grant.Effect, level, 0, source++);
+                if (level <= 0) continue;
+                var candidate = new Candidate(grant.Effect, level, 0, source++);
+                if (Of(grant.Effect)?.Id == "SupportReducedReservationOfCursesUnique")
+                    for (int i = 0; i < Math.Min(mod.Stats.Count, itemMod.Values.Count); i++)
+                        if (mod.Stats[i].Id == Stat.LocalDisplaySocketedCurseGemsHaveManaReservationPlusPct)
+                        {
+                            candidate = candidate with { CurseReservationEfficiency = ActorScale.Saturate(-(long)itemMod.Values[i]) };
+                            break;
+                        }
+                yield return candidate;
             }
             // Forbidden Shako: the mod rolls which support it grants ("Socketed Gems are Supported by Level {0} {1}",
             // display_indexable_support): local_random_support_gem_index[_1] is an IndexableSupportGems Index, and the
@@ -191,8 +203,13 @@ public sealed class GemSupports
         foreach (var c in all.OrderBy(c => c.Gem.Socket))
             if (CompatibleTypes(c.Effect, types, minionTypes, weaponClass, allOneHandMelee)
                 && Level(c.Gem.Effect, c.Gem.Level) is { } level)
-                result.Add(new(c.Gem, c.Effect, level.Row, level.Cost,
-                    skills.EffectStats(c.Gem.Effect, c.Gem.Level, c.Gem.Quality)));
+            {
+                var stats = skills.EffectStats(c.Gem.Effect, c.Gem.Level, c.Gem.Quality);
+                if (c.Gem.CurseReservationEfficiency is int efficiency)
+                    stats = [.. stats.Where(stat => stat.Item1 != Stat.CurseAuraSkillsReservationEfficiencyPlusPct),
+                        (Stat.CurseAuraSkillsReservationEfficiencyPlusPct, efficiency)];
+                result.Add(new(c.Gem, c.Effect, level.Row, level.Cost, stats));
+            }
         return result;
     }
 
