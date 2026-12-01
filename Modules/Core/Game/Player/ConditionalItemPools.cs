@@ -312,6 +312,7 @@ public static partial class Game
         public (int Movement, int Avoid) AppliedElusive;
         public int AppliedOnslaughtEffect;
         public bool AppliedTotemPlacementCritical;
+        public bool AppliedTrapThrowMovement;
         public bool HasBastionBlock;
         public bool AppliedBastionAttackedRecently;
         public bool AppliedBastionCastSpellRecently;
@@ -426,6 +427,7 @@ public static partial class Game
         bool samePoison = state.AppliedPoisonStacks < 0 ? poisonStacks == 0 : poisonStacks == state.AppliedPoisonStacks;
         bool sameTotemCritical = state.AppliedTotemPlacementCritical
             == player.RecentEvents.Happened(TotemPlacementCriticalEvent, now);
+        bool sameTrapThrow = state.AppliedTrapThrowMovement == player.RecentEvents.Happened(TrapThrowMovementEvent, now);
         bool hasBastion = state.HasBastionBlock
             || cached is not null && (cached.Sources.GetValueOrDefault(Stat.YouAndAlliesAdditionalBlockPctIfHaveAttackedRecently) != 0
                 || cached.Sources.GetValueOrDefault(Stat.YouAndAlliesAdditionalSpellBlockPctIfCastSpellRecently) != 0);
@@ -462,7 +464,7 @@ public static partial class Game
             && !HasAnyBeastCompanionState(player)
             && state.AppliedElusive == elusive
             && GameEvents.ExemptItems(player).Count == 0
-            && samePoison && sameStationaryArmour && sameTotemCritical && sameAugyreCriticalWindow && sameBastion)
+            && samePoison && sameStationaryArmour && sameTotemCritical && sameTrapThrow && sameAugyreCriticalWindow && sameBastion)
             return false;
         state.ItemStatRevision = itemStatRevision;
         state.AttributeResolutionRevision = attributeResolutionRevision;
@@ -524,7 +526,7 @@ public static partial class Game
         // ReferenceEquals(before, current) alone cannot tell a poison change apart: a cache hit returns
         // the same result object, so the poison count has to be checked against the pools' own record.
         if (current is null || !providersChanged && ReferenceEquals(before, current) && sameElusive && sameOnslaughtEffect
-            && samePoison && sameStationaryArmour && sameTotemCritical && sameAugyreCriticalWindow && sameBastion) return false;
+            && samePoison && sameStationaryArmour && sameTotemCritical && sameTrapThrow && sameAugyreCriticalWindow && sameBastion) return false;
         state.Applied = current;
         state.AppliedElusive = elusive;
         state.AppliedOnslaughtEffect = onslaughtEffect;
@@ -536,7 +538,7 @@ public static partial class Game
         bool sameSourcePhasing = (before?.Key.Flags?.GetValueOrDefault("source_phasing") == true)
             == (current.Key.Flags?.GetValueOrDefault("source_phasing") == true);
         if (!providersChanged && sameElusive && sameHerEmbrace && sameSourcePhasing && sameOnslaughtEffect
-            && samePoison && sameStationaryArmour && sameTotemCritical && sameAugyreCriticalWindow && sameBastion
+            && samePoison && sameStationaryArmour && sameTotemCritical && sameTrapThrow && sameAugyreCriticalWindow && sameBastion
             && (before is null && !conditionalEquipment
             || before is not null && before.Attributes == current.Attributes
             && before.Resolution?.Actual == current.Resolution?.Actual

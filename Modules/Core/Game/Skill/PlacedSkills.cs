@@ -614,6 +614,7 @@ public static partial class Game
                 }
                 if (!committed) return null;
                 player.RecentEvents.Record(StatConditions.PlacedTrapOrMine, now);
+                RecordTrapThrow(player, admission.Trap, GolemStat(CharacterPlayerStats(player), Stat.MovementSpeedBonusWhenThrowingTrapMs), now);
                 PhaseRunOnSkillUse(player, admission.Skill);
                 RecordAcceptedGemUse(player, gem.Effect, clamped);
                 player.Placed.Dirty = true;
@@ -785,6 +786,21 @@ public static partial class Game
     }
 
     static readonly RuleTable<PlacedSkills, HashSet<int>> MineSequenceLimits = new();
+
+    public const string TrapThrowMovementEvent = "trap_throw_movement";
+
+    /// <summary>A thrown trap (never a mine) starts the timed movement speed of the items that carry
+    /// movement_speed_bonus_when_throwing_trap_ms: the event lasts the item's own time and the pools take
+    /// movement_speed_+%_on_throwing_trap while it does. True when it was recorded.</summary>
+    public static bool RecordTrapThrow(Player player, bool trap, int boostMilliseconds, double now)
+    {
+        if (!trap || boostMilliseconds <= 0) return false;
+        player.RecentEvents.Record(TrapThrowMovementEvent, now, boostMilliseconds / 1000d);
+        EnsureConditionalItemPools(player);
+        MarkPlayerStats(player, PlayerStatStep.Sources);
+        PresentStats(player);
+        return true;
+    }
 
     static bool MineCanDetonateFrom(PlacedSkills.Placed mine, (int X, int Y) playerAt)
     {
