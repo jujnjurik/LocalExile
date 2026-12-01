@@ -28,7 +28,21 @@ public static class RageStats
     public static RageState.Inputs Inputs(Player player, Func<uint, int> get)
     {
         Game.ConfigureWildSavagery(player, get);
-        return Inputs(get) with { NonDelayingRegenerationPerMinute = ManaRegenerationPerMinute(player, get) };
+        return Inputs(get) with
+        {
+            NonDelayingRegenerationPerMinute = ManaRegenerationPerMinute(player, get)
+                + LifeRegenerationPerMinute(get, player.Pools.Life, player.Pools.EnergyShield),
+        };
+    }
+
+    /// <summary>Rage per minute from <c>regenerate_1_rage_per_x_life_regeneration</c>: one Rage per second for every
+    /// <c>x</c> Life regenerated per second, taken from the Life the character regenerates (zero when regeneration is
+    /// blocked or Zealot's Oath moves it to Energy Shield). Like the Mana source it does not reset the loss delay.</summary>
+    internal static double LifeRegenerationPerMinute(Func<uint, int> get, uint maxLife, uint maxEnergyShield)
+    {
+        int divisor = get(Stat.Regenerate1RagePerXLifeRegeneration);
+        if (divisor <= 0) return 0;
+        return Math.Max(0, PanelStats.LifeRegeneration(get, maxLife, maxEnergyShield).Life / divisor);
     }
 
     internal static double ManaRegenerationPerMinute(Player player, Func<uint, int> get)
