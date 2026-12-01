@@ -14,6 +14,14 @@ public static partial class Game
         (Stat.LocalUniqueFlaskLeechLightningDamagePctAsLifeDuringFlaskEffect, Stat.BaseLifeLeechFromLightningDamagePermyriad, false),
         (Stat.LocalUniqueFlaskMinimumAddedLightningDamageToAttacksDuringFlaskEffect, Stat.AttackMinimumAddedLightningDamage, false),
         (Stat.LocalUniqueFlaskMaximumAddedLightningDamageToAttacksDuringFlaskEffect, Stat.AttackMaximumAddedLightningDamage, false),
+        (Stat.LocalUniqueFlaskMinimumAddedLightningDamageToSpellsDuringFlaskEffect, Stat.SpellMinimumAddedLightningDamage, false),
+        (Stat.LocalUniqueFlaskMaximumAddedLightningDamageToSpellsDuringFlaskEffect, Stat.SpellMaximumAddedLightningDamage, false),
+        (Stat.LocalUniqueFlaskLightningResistancePenetrationPctDuringFlaskEffect, Stat.BaseReduceEnemyLightningResistancePct, false),
+        (Stat.LocalUniqueFlaskPhysicalDamagePctConvertedToLightningDuringFlaskEffect, Stat.BasePhysicalDamagePctToConvertToLightning, false),
+        (Stat.LocalUniqueVinktarsFlaskShockEffectPlusPctDuringFlaskEffect, Stat.ShockEffectPlusPct, false),
+        (Stat.LocalUniqueVinktarsFlaskShockProliferationRadiusDuringFlaskEffect, Stat.UniqueVinktarsFlaskShockProliferationRadius, false),
+        (Stat.LocalUniqueFlaskLeechLightningDamagePctAsManaDuringFlaskEffect, Stat.BaseManaLeechFromLightningDamagePermyriad, false),
+        (Stat.LocalUniqueFlaskLeechIsInstantDuringFlaskEffect, Stat.LeechIsInstant, true),
         (Stat.LocalFlaskZealotsOath, Stat.KeystoneZealotsOath, true),
         (Stat.LocalFlaskLifeRecoveryFromFlasksAlsoRecoversEnergyShield, Stat.LifeRecoveryFromFlasksAlsoRecoversEnergyShield, true),
         (Stat.LocalFlaskLifeLeechFromAttackDamagePermyriadWhileHealing, Stat.BaseLifeLeechFromAttackDamagePermyriad, false),
@@ -55,6 +63,9 @@ public static partial class Game
 
     static readonly uint[] KiaraClientImmunities = [Stat.BaseImmuneToChill, Stat.ImmuneToChill,
         Stat.BaseImmuneToFreeze, Stat.ImmuneToFreeze, Stat.BaseCannotBeStunned, Stat.CannotBeStunned, Stat.ImmuneToCurses];
+
+    /// <summary>The numeric and flag rows of unique utility flasks (local stat, character stat, flag), for tests.</summary>
+    internal static IReadOnlyList<(uint Local, uint Target, bool Flag)> ItemUtilityFlaskRows => ItemUtilityFlaskSources;
 
     static bool CharacterUtilitySource(UtilityFlasks.Active effect, UtilityFlasks.Source source) =>
         Array.IndexOf(KiaraClientImmunities, source.Stat) < 0
