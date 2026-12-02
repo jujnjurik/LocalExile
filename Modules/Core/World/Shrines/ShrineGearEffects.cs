@@ -54,7 +54,8 @@ public static class ShrineGearEffects
         int reservedLifePct = player.Pools.Life > 0
             ? (int)Math.Clamp(global::Game.LifeReservationOf(player).Required * 100L / player.Pools.Life, 0L, 100L)
             : 0;
-        return stat(global::Stat.ShrineBuffEffectOnSelfPlusPct)
+        // A shrine's buff is a buff on the player: the effect of buffs on them scales it too.
+        return stat(global::Stat.ShrineBuffEffectOnSelfPlusPct) + stat(global::Stat.BuffEffectOnSelfPlusPct)
             + stat(global::Stat.ShrineBuffEffectOnSelfPlusPctPer5PctMaximumLifeReserved) * (reservedLifePct / 5)
             + (mapGranted ? global::Game.MapModsOf(player)?.Get(global::Stat.MapShrineGrantedPlayerBuffEffectPlusPct) ?? 0 : 0)
             + (global::Game.MapModsOf(player)?.Get(global::Stat.MapPlayerShrineBuffEffectOnSelfPlusPct) ?? 0);

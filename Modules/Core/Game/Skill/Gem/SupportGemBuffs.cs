@@ -161,7 +161,7 @@ public static partial class Game
             long increase = FlaskEffectScaling.GlobalIncrease(Get, player.Pools.Level) + Get(Stat.FlaskEffectOnSelfPlusPct);
             flaskEffect = (long)Math.Clamp((decimal)increase * flaskShare / 100, int.MinValue, int.MaxValue);
         }
-        long effect = Math.Clamp(100L + Get(Stat.ArcaneSurgeEffectPlusPct) + Get(Stat.BuffEffectOnSelfPlusPct) + flaskEffect
+        long effect = Math.Clamp(100L + Get(Stat.ArcaneSurgeEffectPlusPct) + BuffEffectOnSelf.Increase(Get) + flaskEffect
             + (long)Get(Stat.ArcaneSurgeEffectPlusPctPerActiveTotem) * Hierophant.TotemCount(player), 0, int.MaxValue);
         long Buff(int value) => value * effect / 100;
         Add(Stat.HasArcaneSurge, 1);
