@@ -760,6 +760,10 @@ public static class GameEvents
     /// <summary>The player's stats once the final attributes and the pools are in them, before the offence rows: a module derives
     /// its own stats on the map, from the map alone (a stat rule's view: the rule runs again when what was read changes).</summary>
     public static readonly GameEvent<Action<Player, StatMap>> DerivedStats = new();
+    /// <summary>Per-charge stat rules a module adds to <see cref="ChargeScaling.Rules"/>: each rule names a stat, the charge type
+    /// it counts and the stats it adds to, as the built-in per-charge rules do. A module returns its rules; a subscriber is
+    /// asked when the rules are read, so the set changes with the subscriptions.</summary>
+    public static readonly GameEvent<Func<IEnumerable<ChargeEffects.Rule>>> ChargeRules = new();
     /// <summary>An attack's hit by damage type, after conversion and the increases and before the roll, with the stats it was
     /// built from: a module returns it changed. A hit is built without a connection, so this runs for every player's attacks:
     /// a subscriber acts only on a stat of its own.</summary>

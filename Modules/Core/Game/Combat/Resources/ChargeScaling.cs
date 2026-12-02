@@ -13,14 +13,28 @@ public static class ChargeScaling
     static ChargeEffects.Rule F(uint stat, params uint[] targets) => new(stat, ChargeType.Frenzy, targets);
     static ChargeEffects.Rule P(uint stat, params uint[] targets) => new(stat, ChargeType.Power, targets);
 
-    public static readonly IReadOnlyList<ChargeEffects.Rule> Rules =
+    static readonly ChargeEffects.Rule[] BuiltIn =
     [
         E(Stat.SelfCriticalStrikeMultiplierMinusPctPerEnduranceCharge, Stat.BaseSelfCriticalStrikeMultiplierMinusPct),
         new(Stat.MarkSkillsCurseEffectPlusPctPerMaximumPowerCharge, ChargeType.Power, [Stat.MarkSkillsCurseEffectPlusPct], PerMaximum: true),
         new(Stat.LeechPctIsInstantPerMaximumPowerCharge, ChargeType.Power, [Stat.LeechPctIsInstant], PerMaximum: true),
     ];
 
-    public static readonly HashSet<uint> RuleStats = [.. Rules.Select(r => r.Stat)];
+    static (long Revision, IReadOnlyList<ChargeEffects.Rule> Rules, HashSet<uint> Stats) _cache = (-1, BuiltIn, [.. BuiltIn.Select(r => r.Stat)]);
+
+    static (long Revision, IReadOnlyList<ChargeEffects.Rule> Rules, HashSet<uint> Stats) Current()
+    {
+        var cache = _cache;
+        long revision = GameEvents.ChargeRules.Revision;
+        if (cache.Revision == revision) return cache;
+        var rules = (IReadOnlyList<ChargeEffects.Rule>)[.. BuiltIn, .. GameEvents.ChargeRules.All.SelectMany(provide => provide())];
+        return _cache = (revision, rules, [.. rules.Select(r => r.Stat)]);
+    }
+
+    /// <summary>The built-in rules and those modules add through <see cref="GameEvents.ChargeRules"/>.</summary>
+    public static IReadOnlyList<ChargeEffects.Rule> Rules => Current().Rules;
+
+    public static HashSet<uint> RuleStats => Current().Stats;
 
     /// <summary>"Count as having maximum number of … Charges" (Ralakesh's Impatience): the per-charge effects and the
     /// counts shown use the maximum.</summary>
