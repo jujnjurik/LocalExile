@@ -170,7 +170,7 @@ public static partial class Game
         var session = ChargesOf(player);
         int perCharge = session.ObservedStat(ChargeTriggers.OnslaughtPerEnduranceWhenHit);
         int held = session.Converted(ChargeType.Endurance) ? 0 : session.Effective(ChargeType.Endurance);
-        double until = AreaTime(player) + perCharge / 1000.0 * held;
+        double until = AreaTime(player) + perCharge / 1000.0 * held / KillOnslaughtOf(player).Rate;
         if (perCharge > 0 && held > 0 && player.PlayerLife > 0 && until > KillOnslaughtOf(player).Until)
         {
             KillOnslaughtOf(player).Until = until;

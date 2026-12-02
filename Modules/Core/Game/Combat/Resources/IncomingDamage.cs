@@ -410,7 +410,7 @@ public static partial class Game
         if (!wasBroken && player.Ward.Broken)
         {
             WardShatterOnBreakLocked(player, wardBefore, now);
-            if (player.WardBreak.GrantAdrenaline(now, Get(WardBreakEffects.AdrenalineSource)))
+            if (player.WardBreak.GrantAdrenaline(now, Get(WardBreakEffects.AdrenalineSource), 0, RecipientEffectTime.Rate(1, Get)))
             {
                 player.Pools = PoolsFor(player, player.Pools.Level);
                 player.ApplyMovementSpeed();

@@ -83,7 +83,8 @@ public static class Lifetap
     /// One supported skill's upfront Life cost: adds it to the spent-Life counter and grants or refreshes Lifetap
     /// when the counter reaches the skill's threshold. The counter keeps the remainder, so a large cost is not lost.
     /// </summary>
-    public static void Spend(Player player, IReadOnlyDictionary<uint, int> stats, int life, double now)
+    /// <param name="playerStat">The player's stats, when the buff is to expire under their buff_time_passed_+%.</param>
+    public static void Spend(Player player, IReadOnlyDictionary<uint, int> stats, int life, double now, Func<uint, int>? playerStat = null)
     {
         if (life <= 0 || !Supported(stats)) return;
         var state = player.Lifetap;
@@ -94,6 +95,7 @@ public static class Lifetap
 
         state.Spent = Math.Max(0, state.Spent - threshold);
         double seconds = DurationSeconds(stats);
+        if (playerStat is not null) seconds = RecipientEffectTime.BuffSeconds(seconds, playerStat);
         double prior = state.Until;
         state.Gain(now, seconds);
         if (state.Until > prior || !player.Area.Buffs.Has(player.Id, BuffRow, player.Id))

@@ -150,7 +150,8 @@ public static partial class Game
         }
         ManaSpentLocked(player, plan.Mana, stats);
         uint adrenaline = Stat.AdrenalineOnVaalSkillUseDurationMs;
-        if (player.WardBreak.GrantAdrenaline(now, stats.GetValueOrDefault(adrenaline), adrenaline))
+        if (player.WardBreak.GrantAdrenaline(now, stats.GetValueOrDefault(adrenaline), adrenaline,
+            RecipientEffectTime.Rate(1, stats.GetValueOrDefault)))
         {
             player.Pools = PoolsFor(player, player.Pools.Level);
             player.ApplyMovementSpeed();
