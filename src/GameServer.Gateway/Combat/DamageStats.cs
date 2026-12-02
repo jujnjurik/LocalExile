@@ -109,7 +109,20 @@ public static class DamageStats
     /// top of whichever rule applies. The native stat above stays the retail 3% per 10; a mod that wants a different
     /// coefficient grants the difference here, and every consumer of the bonus (the melee physical pool, Iron Will, Iron Grip)
     /// reads it the same.</summary>
-    public static uint StrengthDamageExtraPerTen => Program.Stats.Id("strength_damage_bonus_extra_percent_per_10_strength");
+    public static uint StrengthDamageExtraPerTen
+    {
+        get
+        {
+            var catalog = Program.Stats;
+            var cached = _extraPerTen;
+            if (cached is null || !ReferenceEquals(cached.Catalog, catalog))
+                _extraPerTen = cached = new(catalog, catalog.Id("strength_damage_bonus_extra_percent_per_10_strength"));
+            return cached.Id;
+        }
+    }
+
+    sealed record ServerStatId(StatCatalog Catalog, uint Id);
+    static ServerStatId? _extraPerTen;
 
     /// <summary>The retail coefficient of strength_damage_bonus_grants_melee_physical_damage_+3%_per_10_strength_instead.</summary>
     public const int StrengthDamageRetailPerTen = 3;
