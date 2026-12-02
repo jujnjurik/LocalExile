@@ -121,6 +121,14 @@ public static partial class Game
         public double Until, Seconds;
         public int LifeDegenPctPerMinute, ShieldDegenPctPerMinute;
         public readonly Dictionary<uint, int> Stats = [];
+        /// <summary>The numbers buff_effect_on_self_+% scales, before it: Stats holds them at the effect of the cast, and
+        /// <see cref="WithSelfBuffEffect"/> follows the recipient's effect since.</summary>
+        public readonly Dictionary<uint, int> Unscaled = [];
+        public void Scaled(uint key, int value, Func<uint, int> get)
+        {
+            Unscaled[key] = value;
+            Stats[key] = BuffEffectOnSelf.Scale(value, get);
+        }
     }
     sealed class SelfBuffSet
     {
@@ -185,6 +193,27 @@ public static partial class Game
             foreach (var (key, value) in buff.Stats)
                 stats[key] = stats.GetValueOrDefault(key) + value;
             return true;
+        }
+    }
+
+    // After the PlayerStatSources subscribers, whose buff_effect_on_self_+% (an item swapped while the buff runs) the numbers of
+    // Phase Run and Blood Rage were scaled without at the cast: the difference of the recipient's effect now to the cast's.
+    public static Dictionary<uint, int> WithSelfBuffEffect(Player player, Dictionary<uint, int> stats)
+    {
+        if (!SelfBuffs.TryGetValue(player, out var set)) return stats;
+        double now = AreaTime(player);
+        Follow(set.PhaseRun);
+        Follow(set.BloodRage);
+        return stats;
+
+        void Follow(SelfBuff? buff)
+        {
+            if (buff is null || now >= buff.Until) return;
+            foreach (var (key, value) in buff.Unscaled)
+            {
+                int delta = BuffEffectOnSelf.Scale(value, k => stats.GetValueOrDefault(k)) - buff.Stats.GetValueOrDefault(key);
+                if (delta != 0) stats[key] = stats.GetValueOrDefault(key) + delta;
+            }
         }
     }
 
@@ -256,9 +285,10 @@ public static partial class Game
         buff.Seconds = seconds;
         buff.Until = now + seconds;
         buff.Stats.Clear();
+        buff.Unscaled.Clear();
         // buff_effect_on_self_+% scales the numbers; Phasing is not one.
-        buff.Stats[Stat.BaseMovementVelocityPlusPct] = BuffEffectOnSelf.Scale(Own(Stat.BaseMovementVelocityPlusPct), PlayerStat);
-        buff.Stats[Stat.StealthPlusPct] = BuffEffectOnSelf.Scale(Own(Stat.StealthPlusPct), PlayerStat);
+        buff.Scaled(Stat.BaseMovementVelocityPlusPct, Own(Stat.BaseMovementVelocityPlusPct), PlayerStat);
+        buff.Scaled(Stat.StealthPlusPct, Own(Stat.StealthPlusPct), PlayerStat);
         if (Own(Stat.PhaseThroughObjects) != 0) player.PhasingUntil = Math.Max(player.PhasingUntil, buff.Until);
         if (removable > 0) ProjectilesFor(player).PresentCharges();
         Console.WriteLine($"[gateway] {player.Connection.Remote} Phase Run: {seconds:0.###} s ({removable} Frenzy Charges consumed), "
@@ -315,11 +345,12 @@ public static partial class Game
         buff.Seconds = seconds;
         buff.Until = AreaTime(player) + seconds;
         buff.Stats.Clear();
+        buff.Unscaled.Clear();
         // buff_effect_on_self_+% scales the buff's numbers; its degeneration (a cost of the buff) is not scaled.
         int PlayerStat(uint key) => GolemStat(playerStats, key);
-        buff.Stats[Stat.AttackSpeedPlusPct] = BuffEffectOnSelf.Scale(Own(Stat.AttackSpeedPlusPctGrantedFromSkill), PlayerStat);
-        buff.Stats[Stat.LifeLeechFromPhysicalAttackDamagePermyriad] = BuffEffectOnSelf.Scale(Own(Stat.LifeLeechFromPhysicalAttackDamagePermyriad), PlayerStat);
-        buff.Stats[Stat.AddFrenzyChargeOnKillPctChance] = BuffEffectOnSelf.Scale(Own(Stat.AddFrenzyChargeOnKillPctChance), PlayerStat);
+        buff.Scaled(Stat.AttackSpeedPlusPct, Own(Stat.AttackSpeedPlusPctGrantedFromSkill), PlayerStat);
+        buff.Scaled(Stat.LifeLeechFromPhysicalAttackDamagePermyriad, Own(Stat.LifeLeechFromPhysicalAttackDamagePermyriad), PlayerStat);
+        buff.Scaled(Stat.AddFrenzyChargeOnKillPctChance, Own(Stat.AddFrenzyChargeOnKillPctChance), PlayerStat);
         buff.LifeDegenPctPerMinute = Own(Stat.BasePhysicalDamagePctOfMaximumLifeToDealPerMinute);
         buff.ShieldDegenPctPerMinute = Own(Stat.BasePhysicalDamagePctOfMaximumEnergyShieldToDealPerMinute);
         UpdateBloodRageDegen(player, buff);

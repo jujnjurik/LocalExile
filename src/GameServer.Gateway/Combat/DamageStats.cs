@@ -100,19 +100,32 @@ public static class DamageStats
     /// <summary>Strength's damage bonus as PoB's actor.strDmgBonus does it: floor(Strength / 5), 0 with
     /// gain_no_inherent_bonus_from_strength.</summary>
     public static double StrengthDamageBonus(Func<uint, int> get) =>
-        StrengthDamageBonus(get(Stat.Strength), get(Stat.GainNoInherentBonusFromStrength) != 0, get(StrengthDamagePerTenInstead));
+        StrengthDamageBonus(get(Stat.Strength), get(Stat.GainNoInherentBonusFromStrength) != 0, get(StrengthDamagePerTenInstead),
+            get(StrengthDamageExtraPerTen));
 
     public const uint StrengthDamagePerTenInstead = Stat.StrengthDamageBonusGrantsMeleePhysicalDamagePlus3PctPer10StrengthInstead;
 
-    /// <summary>Strength's damage bonus: floor(Strength / 5), or N for each complete 10 Strength with
-    /// strength_damage_bonus_grants_melee_physical_damage_+3%_per_10_strength_instead N (N of 2 or more; 1 is the flag
-    /// alone and changes nothing). Zero when the inherent bonus is removed, whatever the item says. The melee physical
-    /// pool and the Iron Will / Iron Grip bonuses both come from here.</summary>
-    public static int StrengthDamageBonus(int strength, bool noInherent, int perTenInstead)
+    /// <summary>A stat of the server's own (no client id): additional % of Strength's damage bonus per complete 10 Strength, on
+    /// top of whichever rule applies. The native stat above stays the retail 3% per 10; a mod that wants a different
+    /// coefficient grants the difference here, and every consumer of the bonus (the melee physical pool, Iron Will, Iron Grip)
+    /// reads it the same.</summary>
+    public static uint StrengthDamageExtraPerTen => Program.Stats.Id("strength_damage_bonus_extra_percent_per_10_strength");
+
+    /// <summary>The retail coefficient of strength_damage_bonus_grants_melee_physical_damage_+3%_per_10_strength_instead.</summary>
+    public const int StrengthDamageRetailPerTen = 3;
+
+    /// <summary>Strength's damage bonus: floor(Strength / 5), or 3 for each complete 10 Strength while the stat
+    /// strength_damage_bonus_grants_melee_physical_damage_+3%_per_10_strength_instead is not zero (the value is the item's
+    /// roll of the flag, not a coefficient), plus <paramref name="extraPerTen"/> for each complete 10 Strength. Zero when the
+    /// inherent bonus is removed, whatever the item says. The melee physical pool and the Iron Will / Iron Grip bonuses
+    /// both come from here.</summary>
+    public static int StrengthDamageBonus(int strength, bool noInherent, int perTenInstead, int extraPerTen = 0)
     {
         if (noInherent) return 0;
         long s = Math.Max(0, strength);
-        return perTenInstead >= 2 ? (int)Math.Min(int.MaxValue, perTenInstead * (s / 10)) : (int)(s / 5);
+        long bonus = perTenInstead != 0 ? StrengthDamageRetailPerTen * (s / 10) : s / 5;
+        bonus += (long)extraPerTen * (s / 10);
+        return (int)Math.Clamp(bonus, int.MinValue, int.MaxValue);
     }
 
     /// <summary>"Attack skills have added lightning damage equal to % of maximum mana" (Stats.dat row 11881, client key
