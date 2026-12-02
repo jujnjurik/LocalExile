@@ -61,4 +61,37 @@ public class StrengthDamagePerTenTests
         Assert.False(StatCatalog.IsClientId(DamageStats.StrengthDamageExtraPerTen));
         Assert.Equal(DamageStats.StrengthDamageExtraPerTen, Program.Stats.Id("strength_damage_bonus_extra_percent_per_10_strength"));
     }
+
+    [Fact]
+    public void A_stat_source_reaches_the_pool_Iron_Will_and_Iron_Grip_through_the_same_player_stats()
+    {
+        using var f = new TriggeredSummonTests.Fixture();
+        var player = f.Player;
+        int Pool() => Game.BuildPoolsFor(player, 100).MeleePhysicalDamagePct;
+        var stats = new Dictionary<uint, int>();
+        using var source = GameEvents.PlayerStatSources.Add("Game", (owner, sources) =>
+        {
+            if (!ReferenceEquals(owner, player)) return sources;
+            var next = new Dictionary<uint, int>(sources);
+            foreach (var (key, value) in stats) next[key] = value;
+            return next;
+        });
+        int strength = Game.CharacterPlayerStats(player).GetValueOrDefault(Stat.Strength);
+        Assert.True(strength >= 100);
+        int Bonus(Func<uint, int> get) => (int)DamageStats.StrengthDamageBonus(get);
+        Func<uint, int> Get() { var now = Game.CharacterPlayerStats(player); return key => now.GetValueOrDefault(key); }
+
+        int inherent = Bonus(Get());
+        Assert.Equal(strength / 5, inherent);
+        int poolStrength = Game.BuildPoolsFor(player, 100).Strength;
+        int rest = Pool() - DamageStats.StrengthDamageBonus(poolStrength, false, 0);   // what the pool has besides Strength's bonus
+        stats[DamageStats.StrengthDamagePerTenInstead] = 5;
+        stats[DamageStats.StrengthDamageExtraPerTen] = 2;
+        stats[Stat.StrongCasting] = 1;
+        int expected = 5 * (strength / 10);
+        Assert.Equal(expected, Bonus(Get()));
+        // Iron Will adds it to spell damage; the melee pool takes it as Strength's own bonus, once.
+        Assert.Equal(expected, (int)DamageStats.SpellIncrease(Get()) - Get()(Stat.SpellDamagePlusPct));
+        Assert.Equal(rest + DamageStats.StrengthDamageBonus(poolStrength, false, 5, 2), Pool());
+    }
 }
