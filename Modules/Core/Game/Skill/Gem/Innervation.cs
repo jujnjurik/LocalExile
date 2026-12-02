@@ -25,8 +25,9 @@ public static partial class Game
         int maximum = skill.GetValueOrDefault(Stat.SupportInnervateMaximumAddedLightningDamage);
         int milliseconds = ActorScale.Saturate((long)skill.GetValueOrDefault(Stat.SupportInnervateBuffBaseDurationMs)
             + skill.GetValueOrDefault(Stat.SupportInnervateBuffDurationMs));
-        double seconds = SkillDurationModifiers.Seconds(milliseconds, key => playerStats.GetValueOrDefault(key),
-            key => skill.GetValueOrDefault(key), DurationKinds(player, sourceEffect) | SkillDurationModifiers.Kinds.Buff);
+        double seconds = RecipientEffectTime.BuffSeconds(SkillDurationModifiers.Seconds(milliseconds, key => playerStats.GetValueOrDefault(key),
+            key => skill.GetValueOrDefault(key), DurationKinds(player, sourceEffect) | SkillDurationModifiers.Kinds.Buff),
+            key => playerStats.GetValueOrDefault(key));
         if (seconds <= 0 || maximum <= 0) return;
 
         var area = player.Area;

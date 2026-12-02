@@ -60,9 +60,10 @@ public static partial class Game
         }
         double now = AreaTime(player);
         var genius = player.AlchemistsGenius;
-        genius.Start(row, now, AlchemistsGeniusSeconds);
-        player.Area.Buffs.Set(player.Id, BuffRows.Spec(row, player.Id, null, AlchemistsGeniusSeconds));
-        Console.WriteLine($"[gateway] {player.Connection.Remote} <= 0x0070 Alchemist's Genius granted: row {row} for {AlchemistsGeniusSeconds:0.#} s");
+        double seconds = RecipientEffectTime.BuffSeconds(AlchemistsGeniusSeconds, key => PlayerStat(player, key));
+        genius.Start(row, now, seconds);
+        player.Area.Buffs.Set(player.Id, BuffRows.Spec(row, player.Id, null, seconds));
+        Console.WriteLine($"[gateway] {player.Connection.Remote} <= 0x0070 Alchemist's Genius granted: row {row} for {seconds:0.#} s");
         BuffChanged(player);
     }
 

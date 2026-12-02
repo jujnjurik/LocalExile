@@ -209,7 +209,8 @@ public static partial class Game
             // Call to Arms: "Your Warcries do not grant Buffs or Charges to You"; the allies still get theirs.
             if (Player(Stat.KeystoneCallToArms) == 0)
             {
-                CryOf(player).Gifts.Add(gift);
+                // The caster's own buff expires under the caster's buff_time_passed_+% (an ally's gift keeps the cry's duration).
+                CryOf(player).Gifts.Add(gift with { Until = now + RecipientEffectTime.BuffSeconds(duration, Player) });
                 CryGiftGained(player);
                 MarkPlayerStats(player, PlayerStatStep.CryMovement);
             }

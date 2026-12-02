@@ -52,7 +52,7 @@ public static partial class Game
         if (life > 0)
         {
             double prior = player.Lifetap.Until;
-            Lifetap.Spend(player, own, life, lifePaidAt ?? now);
+            Lifetap.Spend(player, own, life, lifePaidAt ?? now, key => PlayerStat(player, key));
             TransfusionOnLifePaidLocked(player, own, life, now);
             if (prior != player.Lifetap.Until && player.RighteousFire is { ConditionalSupportMore.Lifetap: not 0 } rf)
                 RecordRighteousFireSupportChangeLocked(player, rf, now);
@@ -115,7 +115,8 @@ public static partial class Game
                 if (gain >= 100 || AreaRng(player).Next(100) < gain)
                 {
                     int durationPct = Get(Stat.InspirationChargeDurationPlusPct);
-                    player.SupportGems.InspirationUntil = now + 10 * Math.Max(0, 1 + durationPct / 100.0);
+                    player.SupportGems.InspirationUntil = now
+                        + RecipientEffectTime.BuffSeconds(10 * Math.Max(0, 1 + durationPct / 100.0), key => PlayerStat(player, key));
                     player.SupportGems.InspirationRefresh = true;
                     player.SupportGems.InspirationCharges = Math.Min(InspirationMaxCharges,
                         player.SupportGems.InspirationCharges + 1);

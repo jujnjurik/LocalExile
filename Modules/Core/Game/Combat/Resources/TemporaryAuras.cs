@@ -165,9 +165,12 @@ public static partial class Game
 
     // A Vaal aura's buff: buff_duration_+% and the Vaal skills' increased duration add to its increased duration
     // (kinds); its soul gain prevention takes the buff duration modifiers only (VaalUses).
-    static double VaalAuraSeconds(int baseMilliseconds, IReadOnlyDictionary<uint, int> player, IReadOnlyDictionary<uint, int> own,
+    // It expires under the player's buff_time_passed_+% (the temporary aura's buff is a buff on the player).
+    internal static double VaalAuraSeconds(int baseMilliseconds, IReadOnlyDictionary<uint, int> player, IReadOnlyDictionary<uint, int> own,
         SkillDurationModifiers.Kinds kinds = SkillDurationModifiers.Kinds.Vaal | SkillDurationModifiers.Kinds.Buff) =>
-        SkillDurationModifiers.Seconds(baseMilliseconds, n => GolemStat(player, n), n => GolemStat(own, n), kinds);
+        RecipientEffectTime.BuffSeconds(
+            SkillDurationModifiers.Seconds(baseMilliseconds, n => GolemStat(player, n), n => GolemStat(own, n), kinds),
+            n => GolemStat(player, n));
 
     static bool SharedPlayerAura(string effect) => AuraCatalog.Shared(effect) || effect == "Smite" || TimedVaalAuraBuffRows.ContainsKey(effect);
 
