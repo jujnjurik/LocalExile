@@ -305,7 +305,9 @@ public static partial class Game
         }
         void GrantPlayer(Player recipient)
         {
-            ReceiveWarcry(player.Area, recipient.Id, WarcryGrants.GetOrCreateValue(recipient), gift, now);
+            // The buff expires under its recipient's buff_time_passed_+% (the caster's, an ally's own).
+            var received = gift with { Until = now + RecipientEffectTime.BuffSeconds(duration, key => PlayerStat(recipient, key)) };
+            ReceiveWarcry(player.Area, recipient.Id, WarcryGrants.GetOrCreateValue(recipient), received, now);
             UpdateWarcryStats(recipient);
         }
         // Call to Arms suppresses the caster's own warcry buffs. Allies still get theirs.

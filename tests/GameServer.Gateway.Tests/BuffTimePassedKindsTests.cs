@@ -136,6 +136,28 @@ public sealed class BuffTimePassedKindsTests
     }
 
     [Fact]
+    public void A_warcry_buff_ends_by_its_recipients_rate()
+    {
+        double Seconds(int percent)
+        {
+            using var f = new TriggeredSummonTests.Fixture();
+            var player = f.Player;
+            using var stat = Passes(player, percent);
+            int effect = Program.Items.FindGem("Seismic Cry")!.Value.Variant.Effect;
+            var own = Program.Skills.EffectStats(effect, 20, 0).ToDictionary(s => s.Item1, s => s.Item2);
+            double now = Game.AreaTime(player);
+            Game.GrantWarcryBuffLocked(player, "SeismicCry", own, new Dictionary<uint, int> { [Stat.WarcriesHaveInfinitePower] = 1 },
+                player.Walk.Position(now), 60, now, 8, 1.0);
+            var buff = player.Area.Buffs.Get(player.Id, Game.WarcryBuffRow("SeismicCry")!.Value, player.Id);
+            return buff?.U68 is uint bits ? BitConverter.UInt32BitsToSingle(bits) : 0;
+        }
+        double normal = Seconds(0);
+        Assert.InRange(normal, 7.5, 8.1);
+        Assert.InRange(Seconds(Doubled), normal / 2 - .1, normal / 2 + .1);
+        Assert.InRange(Seconds(50), normal / 1.5 - .1, normal / 1.5 + .1);
+    }
+
+    [Fact]
     public void Elusive_wears_off_by_the_rate()
     {
         double Lasts(int percent)
