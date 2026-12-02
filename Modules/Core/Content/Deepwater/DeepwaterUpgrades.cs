@@ -392,7 +392,8 @@ public static class DeepwaterUpgrades
         if (player.WardBreak.Adrenaline(now)) return sources;
 
         foreach (var (key, value) in WardBreakEffects.AdrenalineStats)
-            sources[key] = (int)Math.Clamp((long)sources.GetValueOrDefault(key) + value, int.MinValue, int.MaxValue);
+            sources[key] = (int)Math.Clamp((long)sources.GetValueOrDefault(key) + BuffEffectOnSelf.Scale(value, k => sources.GetValueOrDefault(k)),
+                int.MinValue, int.MaxValue);
         return sources;
     }
 

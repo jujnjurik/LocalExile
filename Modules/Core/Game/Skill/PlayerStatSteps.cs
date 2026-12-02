@@ -91,7 +91,7 @@ public static partial class Game
             double now = AreaTime(player);
             if (ChaoticMightRemaining(player, now) is > 0 and var might)
             {
-                AddTo(stats, Stat.PhysicalDamagePctToAddAsChaos, ChaoticMightPhysicalAsChaos);
+                AddTo(stats, Stat.PhysicalDamagePctToAddAsChaos, BuffEffectOnSelf.Scale(ChaoticMightPhysicalAsChaos, key => GetIn(stats, key)));
                 StatsChangeIn(might);
             }
             if (GetIn(stats, Stat.MinionDamagePlusPctIfEnemyHitRecently) is int minionHitDamage and not 0
@@ -238,7 +238,7 @@ public static partial class Game
             }
             if (OwnEternalBlessingActive(player)) stats[Stat.NonBlessingSkillsWithManaReservationAreDisabled] = 1;
             // "X% increased Effect of Herald Buffs on you" (passives, gear and tattoos) scales the heralds' buff stats.
-            int heraldEffectPct = GetIn(stats, Stat.HeraldEffectOnSelfPlusPct);
+            int heraldEffectPct = BuffEffectOnSelf.AuraEffect(GetIn(stats, Stat.HeraldEffectOnSelfPlusPct), key => GetIn(stats, key));
             int damagePerHerald = GetIn(stats, Stat.DamagePlusPctForEachHeraldAffectingYou);
             int auraPerHerald = GetIn(stats, Stat.AuraEffectOnSelfFromSkillsPlusPctPerHeraldEffectingYou);
             int heraldElementalDamage = GetIn(stats, Stat.ElementalDamagePlusPctWhileAffectedByAHerald);
@@ -271,7 +271,7 @@ public static partial class Game
                 || GetIn(stats, Stat.HeraldOfLightBuffEffectPlusPct) != 0
                 || GetIn(stats, Stat.HeraldOfAgonyBuffEffectPlusPct) != 0;
             Func<AuraCatalog.Aura, int>? effectForAura = !hasSpecificHerald ? null : aura => HeraldBuffEffectPct(aura, stats);
-            foreach (var (k, v) in AuraCatalog.RawStats(personalAuras, player.Pools.AuraEffectPct, SkillsFor(player), Stats,
+            foreach (var (k, v) in AuraCatalog.RawStats(personalAuras, BuffEffectOnSelf.AuraEffect(player.Pools.AuraEffectPct, key => GetIn(stats, key)), SkillsFor(player), Stats,
                          heraldEffectPct, effectForAura).Concat(minionAuras.SelectMany(a => a.Stats)).ToList())
                 AddTo(stats, k, v);
             if (GetIn(stats, Stat.DamagePlusPctFinalPerHeraldSkillAffectingYou) != 0)
@@ -296,7 +296,7 @@ public static partial class Game
                 {
                     var aura = auras[i];
                     if (aura.AffectsSelf && aura.ExternalEffectPct is null && skills.IsAura(aura.Effect))
-                        auraDamage += (long)Math.Round(perAura * Math.Max(0, 100 + player.Pools.AuraEffectPct + aura.SupportEffectPct) / 100.0,
+                        auraDamage += (long)Math.Round(perAura * Math.Max(0, 100 + BuffEffectOnSelf.AuraEffect(player.Pools.AuraEffectPct, key => GetIn(stats, key)) + aura.SupportEffectPct) / 100.0,
                             MidpointRounding.AwayFromZero);
                 }
                 if (auraDamage != 0) AddTo(stats, Stat.DamagePlusPct, auraDamage);
@@ -312,7 +312,7 @@ public static partial class Game
         Step(PlayerStatStep.CatAspect, (player, stats, _) =>
         {
             IReadOnlyList<(uint Key, int Value)> catPhase;
-            catPhase = CatAspectRawStatsLocked(player, player.Pools.AuraEffectPct,
+            catPhase = CatAspectRawStatsLocked(player, BuffEffectOnSelf.AuraEffect(player.Pools.AuraEffectPct, key => GetIn(stats, key)),
                 name => name is var key
                     ? stats.GetValueOrDefault(key)
                     : 0);

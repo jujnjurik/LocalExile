@@ -25,6 +25,22 @@ public sealed class MomentumSupportTests
         Assert.Contains(f.Player.Area.Delta.Take(), record => record.Bytes.AsSpan().SequenceEqual(swiftness));
     }
 
+    // buff_effect_on_self_+% ("Effect of Buffs on you") scales the movement speed Swiftness gives.
+    [Fact]
+    public async Task Swiftness_takes_the_increased_effect_of_buffs_on_you()
+    {
+        using var f = new Fixture();
+        int movement = f.Movement;
+        // An item's "increased Effect of Buffs on you", as Stasis Prison has it, counts before the support buffs are added.
+        var mod = Program.Items.Mods.ById("IncreasedBuffEffectivenessUniqueOneHandSword11")!;
+        Game.ItemsOf(f.Player).Add(PlayerInventories.Gloves, 0, 0, ItemCatalog.Create(Program.Items.Find("Iron Gauntlets")!) with
+            { Mods = [new(ModSection.Explicit, mod.Hash, [100])] });
+        Assert.True(await f.Cast());
+        Assert.True(await f.Cast());
+        Assert.True(await f.Cast());
+        Assert.Equal(movement + 90, f.Movement);
+    }
+
     [Fact]
     public async Task Paid_stationary_attacks_speed_up_the_next_attack_and_spend_the_cap_on_swiftness()
     {
