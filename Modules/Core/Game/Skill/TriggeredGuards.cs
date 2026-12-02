@@ -308,7 +308,8 @@ public static partial class Game
         }
         else if (MoltenShellGuard(guard.Effect))
         {
-            guard.Armour = Own(Stat.BasePhysicalDamageReductionRating);
+            // "Effect of Buffs on you" scales the armour Molten Shell grants, not its damage, duration or absorption (poewiki).
+            guard.Armour = BuffEffectOnSelf.Scale(Own(Stat.BasePhysicalDamageReductionRating), name => GolemStat(playerStats, name));
             guard.Percent = Math.Clamp(Own(Stat.MoltenShellDamageAbsorbedPct), 0, 100);
             guard.Reflection = Own(Stat.MoltenShellPctOfAbsorbedDamageDealtAsReflectedFire);
         }
