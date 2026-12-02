@@ -329,8 +329,8 @@ public static partial class Game
         AddFragileRegrowthStats(player, sources);
         // Fortification last of its group: a stat a PlayerStatSources subscriber adds to base_max_fortification counts in the
         // session maximum like an item's does, so the maximum the sources step shows is the one hits are checked against.
-        sources = WithLinks(player, WithFortification(player, GameEvents.WithPlayerStatSources(player, WithQuestStats(player,
-            WithWardBreak(player, WithCharges(player, WithSupportGemBuffs(player, sources)), equipment, inactive)))));
+        sources = WithLinks(player, WithFortification(player, WithSelfBuffEffect(player, GameEvents.WithPlayerStatSources(player,
+            WithQuestStats(player, WithWardBreak(player, WithCharges(player, WithSupportGemBuffs(player, sources)), equipment, inactive))))));
         bool hasStatTailwind = sources.GetValueOrDefault(Stat.ShouldHaveTailwindFromStat) != 0;
         SetStatTailwindActive(player, hasStatTailwind);
         if (hasStatTailwind && sources.GetValueOrDefault(Stat.HasTailwind) == 0)
@@ -2560,6 +2560,7 @@ public static partial class Game
             NoEnergyShieldFromIntelligence = Get(Stat.KeystoneSolipsism) != 0,
             GlobalDefencesPct = globalDefencesPct,
             StrengthDamagePerTenInstead = Get(DamageStats.StrengthDamagePerTenInstead),
+            StrengthDamageExtraPerTen = Get(DamageStats.StrengthDamageExtraPerTen),
             EnergyShieldAdditiveModifiersInsteadApplyToWard = Get(Stat.EnergyShieldAdditiveModifiersInsteadApplyToWard) != 0,
         };
     }

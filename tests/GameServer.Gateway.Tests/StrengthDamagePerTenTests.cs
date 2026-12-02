@@ -10,29 +10,55 @@ public class StrengthDamagePerTenTests
 
     [Theory]
     [InlineData(100, 0, 20)]   // the inherent bonus: 1% per 5
-    [InlineData(100, 1, 20)]   // the stock flag alone is inert
-    [InlineData(100, 5, 50)]   // The Iron Fortress: 5% per complete 10
-    [InlineData(99, 5, 45)]
-    [InlineData(9, 5, 0)]
-    [InlineData(-20, 5, 0)]
-    public void Strength_bonus_follows_the_per_ten_stat_when_it_is_two_or_more(int strength, int perTen, int expected) =>
-        Assert.Equal(expected, DamageStats.StrengthDamageBonus(strength, noInherent: false, perTen));
+    [InlineData(100, 1, 30)]   // the stock stat (a flag): 3% per complete 10
+    [InlineData(100, 5, 30)]   // any value other than zero is the same flag, never a coefficient
+    [InlineData(99, 1, 27)]
+    [InlineData(9, 1, 0)]
+    [InlineData(-20, 1, 0)]
+    public void Strength_bonus_follows_the_retail_stat_when_it_is_not_zero(int strength, int flag, int expected) =>
+        Assert.Equal(expected, DamageStats.StrengthDamageBonus(strength, noInherent: false, flag));
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(5)]
-    public void No_inherent_bonus_wins_over_the_item(int perTen) =>
-        Assert.Equal(0, DamageStats.StrengthDamageBonus(500, noInherent: true, perTen));
+    [InlineData(100, 0, 2, 20 + 20)]   // the extra applies to the inherent bonus as well
+    [InlineData(100, 1, 2, 50)]        // 3% + 2% = the 5% of the league's Iron Fortress
+    [InlineData(99, 1, 2, 45)]
+    [InlineData(9, 1, 2, 0)]
+    public void The_extra_per_ten_adds_to_whichever_rule_applies(int strength, int flag, int extra, int expected) =>
+        Assert.Equal(expected, DamageStats.StrengthDamageBonus(strength, noInherent: false, flag, extra));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(1, 2)]
+    public void No_inherent_bonus_wins_over_the_item(int flag, int extra) =>
+        Assert.Equal(0, DamageStats.StrengthDamageBonus(500, noInherent: true, flag, extra));
 
     [Fact]
-    public void Iron_Will_and_the_melee_pool_read_the_same_bonus()
+    public void Iron_Will_Iron_Grip_and_the_melee_pool_read_the_same_bonus()
     {
         var plain = Stats((Stat.Strength, 100));
-        var fortress = Stats((Stat.Strength, 100), (DamageStats.StrengthDamagePerTenInstead, 5));
-        var noInherent = Stats((Stat.Strength, 100), (DamageStats.StrengthDamagePerTenInstead, 5), (Stat.GainNoInherentBonusFromStrength, 1));
+        var oldFortress = Stats((Stat.Strength, 100), (DamageStats.StrengthDamagePerTenInstead, 1));
+        var newFortress = Stats((Stat.Strength, 100), (DamageStats.StrengthDamagePerTenInstead, 5), (DamageStats.StrengthDamageExtraPerTen, 2));
+        var noInherent = Stats((Stat.Strength, 100), (DamageStats.StrengthDamagePerTenInstead, 5), (DamageStats.StrengthDamageExtraPerTen, 2),
+            (Stat.GainNoInherentBonusFromStrength, 1));
         Assert.Equal(20, DamageStats.StrengthDamageBonus(plain));
-        Assert.Equal(50, DamageStats.StrengthDamageBonus(fortress));
+        Assert.Equal(30, DamageStats.StrengthDamageBonus(oldFortress));
+        Assert.Equal(50, DamageStats.StrengthDamageBonus(newFortress));
         Assert.Equal(0, DamageStats.StrengthDamageBonus(noInherent));
+
+        // Iron Will adds it to spell damage, Iron Grip to projectile physical attacks.
+        Assert.Equal(50, DamageStats.SpellIncrease(Stats((Stat.Strength, 100), (Stat.StrongCasting, 1),
+            (DamageStats.StrengthDamagePerTenInstead, 5), (DamageStats.StrengthDamageExtraPerTen, 2))));
+        Assert.Equal(20, DamageStats.SpellIncrease(Stats((Stat.Strength, 100), (Stat.StrongCasting, 1))));
+        Assert.Equal(50, DamageStats.AttackStrengthBonus(Stats((Stat.Strength, 100), (Stat.KeystoneStrongBowman, 1),
+            (DamageStats.StrengthDamagePerTenInstead, 5), (DamageStats.StrengthDamageExtraPerTen, 2)),
+            melee: false, projectile: true, physicalHistory: true));
+    }
+
+    [Fact]
+    public void The_extra_is_a_stat_of_the_servers_own()
+    {
+        Assert.False(StatCatalog.IsClientId(DamageStats.StrengthDamageExtraPerTen));
+        Assert.Equal(DamageStats.StrengthDamageExtraPerTen, Program.Stats.Id("strength_damage_bonus_extra_percent_per_10_strength"));
     }
 }
