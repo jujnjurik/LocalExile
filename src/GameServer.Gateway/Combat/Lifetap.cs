@@ -76,8 +76,9 @@ public static class Lifetap
     public static bool ActiveAt(Player player, double now) => player.Lifetap.ActiveAt(now);
 
     /// <summary>The flask Life recovery increase while the buff runs, 0 otherwise.</summary>
-    public static int FlaskRecovery(Player player) =>
-        ActiveAt(player, player.Frames.Now(player)) ? FlaskRecoveryPct : 0;
+    public static int FlaskRecovery(Player player, Func<uint, int>? get = null) =>
+        !ActiveAt(player, player.Frames.Now(player)) ? 0
+        : get is null ? FlaskRecoveryPct : BuffEffectOnSelf.Scale(FlaskRecoveryPct, get);
 
     /// <summary>
     /// One supported skill's upfront Life cost: adds it to the spent-Life counter and grants or refreshes Lifetap
