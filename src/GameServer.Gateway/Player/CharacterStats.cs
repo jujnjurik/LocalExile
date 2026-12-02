@@ -175,8 +175,10 @@ public static class CharacterStats
         public bool NoEnergyShieldFromIntelligence { get; init; }
         public bool EnergyShieldAdditiveModifiersInsteadApplyToWard { get; init; }
         public int GlobalDefencesPct { get; init; }
-        /// <summary>N% melee physical damage per complete 10 Strength instead of the inherent 1% per 5 (see DamageStats.StrengthDamageBonus).</summary>
+        /// <summary>Not zero: 3% melee physical damage per complete 10 Strength instead of the inherent 1% per 5 (see DamageStats.StrengthDamageBonus).</summary>
         public int StrengthDamagePerTenInstead { get; init; }
+        /// <summary>Additional % of Strength's damage bonus per complete 10 Strength (the server's own stat, see DamageStats.StrengthDamageExtraPerTen).</summary>
+        public int StrengthDamageExtraPerTen { get; init; }
         public int LifeToEnergyShieldPct { get; init; }
         public int EvasionPerTenMaximumLife { get; init; }
         public int ArmourStrengthDivisor { get; init; }
@@ -437,7 +439,8 @@ public static class CharacterStats
             Armour: armour, ArmourPct: armourPct, Evasion: evasion, EvasionPct: evasionPct,
             EnergyShieldPct: energyShieldPct, EnergyShield: energyShield,
             MeleePhysicalDamagePct: (int)Math.Clamp(
-                (long)DamageStats.StrengthDamageBonus(str + (long)b.MeleeDamageBonusAttributesFromJewels, b.NoStrengthBonuses, b.StrengthDamagePerTenInstead)
+                (long)DamageStats.StrengthDamageBonus(str + (long)b.MeleeDamageBonusAttributesFromJewels, b.NoStrengthBonuses, b.StrengthDamagePerTenInstead,
+                    b.StrengthDamageExtraPerTen)
                 + b.MeleePhysicalDamagePct, int.MinValue, int.MaxValue),
             Strength: str, Dexterity: dex, Intelligence: intel,
             FireResistance: BaseResistance + b.FireResistance, ColdResistance: BaseResistance + b.ColdResistance,

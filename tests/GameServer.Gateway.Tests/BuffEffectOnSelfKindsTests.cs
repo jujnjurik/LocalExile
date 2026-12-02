@@ -149,4 +149,41 @@ public sealed class BuffEffectOnSelfKindsTests
         Assert.True(plain > 0);
         Assert.Equal(plain * 2, Armour(100));
     }
+
+    static Item Gem(string name)
+    {
+        var type = Program.Items.FindGem(name)!.Value;
+        return ItemCatalog.Create(type.Type) with { GemVariant = type.Variant.Index,
+            GemExperience = Program.Items.Gem(type.Type)!.ExperienceFor(20) };
+    }
+
+    [Fact]
+    public async Task Phase_run_and_blood_rage_follow_the_effect_the_recipient_has_while_they_run()
+    {
+        using var f = new TriggeredSummonTests.Fixture();
+        var player = f.Player;
+        Game.ItemsOf(player).Add(PlayerInventories.Boots, 0, 0, ItemCatalog.Create(Program.Items.Find("Iron Greaves")!) with
+            { Sockets = [new(SocketColour.White, Gem("Phase Run"))], Links = [1] });
+        Game.ItemsOf(player).Add(PlayerInventories.Helmet, 0, 0, ItemCatalog.Create(Program.Items.Find("Iron Hat")!) with
+            { Sockets = [new(SocketColour.White, Gem("Blood Rage"))], Links = [1] });
+        var phase = Game.GemSkillEffects(player).Single(g => Game.SkillsFor(player).EffectId(g.Effect) == "PhaseRun");
+        var rage = Game.GemSkillEffects(player).Single(g => Game.SkillsFor(player).EffectId(g.Effect) == "BloodRage");
+        int Movement() => Game.CharacterPlayerStats(player).GetValueOrDefault(Stat.BaseMovementVelocityPlusPct);
+        int AttackSpeed() => Game.CharacterPlayerStats(player).GetValueOrDefault(Stat.AttackSpeedPlusPct);
+        int before = Movement(), speedBefore = AttackSpeed();
+
+        // Cast without the increase; an item that grants it is worn afterwards (a PlayerStatSources subscriber stands for it).
+        Assert.True(await Game.CastSelfBuff(player, phase.Id, phase.Effect));
+        Assert.True(await Game.CastSelfBuff(player, rage.Id, rage.Effect));
+        int plainMovement = Movement() - before, plainSpeed = AttackSpeed() - speedBefore;
+        Assert.True(plainMovement > 0 && plainSpeed > 0);
+        using (Stats(player, (Stat.BuffEffectOnSelfPlusPct, 100)))
+        {
+            Assert.Equal(plainMovement * 2, Movement() - before);
+            Assert.Equal(plainSpeed * 2, AttackSpeed() - speedBefore);
+        }
+        // ... and taken off again, the numbers are the cast's.
+        Assert.Equal(plainMovement, Movement() - before);
+        Assert.Equal(plainSpeed, AttackSpeed() - speedBefore);
+    }
 }
