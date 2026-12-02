@@ -84,9 +84,9 @@ public static partial class Game
         int Get(uint key) => gem.Stats.GetValueOrDefault(key);
         int maximum = Math.Clamp(Get(Stat.SupportMomentumMaxStacks), 1, 100);
         var playerStats = CharacterPlayerStats(player);
-        double duration = SkillDurationModifiers.Seconds(Get(Stat.SupportMomentumBaseBuffDurationMs),
+        double duration = RecipientEffectTime.BuffSeconds(SkillDurationModifiers.Seconds(Get(Stat.SupportMomentumBaseBuffDurationMs),
             key => playerStats.GetValueOrDefault(key), Get,
-            DurationKinds(player, gem.Effect) | SkillDurationModifiers.Kinds.Buff);
+            DurationKinds(player, gem.Effect) | SkillDurationModifiers.Kinds.Buff), key => playerStats.GetValueOrDefault(key));
         var gain = new MomentumGain(maximum, Math.Clamp(Get(Stat.SupportMomentumMovementSpeedPlusPctPerStackRemoved), 0, 10000),
             duration, Get(Stat.SupportMomentumStackWhileChannellingBaseMs) / 1000d);
         if (!Momenta.TryGetValue(player, out var state) || !state.Current(player))

@@ -30,10 +30,11 @@ public sealed class WardBreakState
     // Adrenaline cannot be gained while already active; repeated Ward breaks never extend it.
     public bool GrantAdrenaline(double now, int milliseconds) => GrantAdrenaline(now, milliseconds, 0);
 
-    public bool GrantAdrenaline(double now, int milliseconds, uint source)
+    /// <param name="timeRate">How fast time passes for the player's buffs (buff_time_passed_+%): 1.5 ends it after 2/3 of its time.</param>
+    public bool GrantAdrenaline(double now, int milliseconds, uint source, double timeRate = 1)
     {
         if (milliseconds <= 0 || Adrenaline(now)) return false;
-        TimedAdrenalineUntil = now + milliseconds / 1000d;
+        TimedAdrenalineUntil = now + milliseconds / 1000d / timeRate;
         TimedAdrenalineSource = source;
         Changed?.Invoke();
         return true;

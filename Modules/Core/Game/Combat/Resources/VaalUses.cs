@@ -153,7 +153,7 @@ public static partial class Game
         uint adrenaline = Stat.AdrenalineOnVaalSkillUseDurationMs;
         int adrenalineMs = stats.GetValueOrDefault(adrenaline);
         if (adrenalineMs > 0 && !AlreadyHasAdrenaline(player, now, stats)
-            && player.WardBreak.GrantAdrenaline(now, adrenalineMs, adrenaline))
+            && player.WardBreak.GrantAdrenaline(now, adrenalineMs, adrenaline, RecipientEffectTime.Rate(1, stats.GetValueOrDefault)))
         {
             OnAdrenalineGainedLocked(player, now, stats);
             player.Pools = PoolsFor(player, player.Pools.Level);

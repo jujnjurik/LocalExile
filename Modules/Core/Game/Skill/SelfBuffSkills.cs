@@ -129,6 +129,12 @@ public static partial class Game
     }
     static readonly RuleTable<Player, SelfBuffSet> SelfBuffs = new();
 
+    /// <summary>A running Phase Run, its damage buff or Blood Rage: its full duration and its end (area clock).</summary>
+    internal static (double Seconds, double Until)? SelfBuffTimes(Player player, string effect) =>
+        SelfBuffs.TryGetValue(player, out var set)
+        && (effect switch { "PhaseRun" => set.PhaseRun, "PhaseRunDamage" => set.PhaseRunDamage, _ => set.BloodRage }) is { } buff
+            ? (buff.Seconds, buff.Until) : null;
+
     static ushort BuffRow(string id, ushort fallback)
     {
         if (!ClientTables.Has("BuffDefinitions")) return fallback;
@@ -242,8 +248,8 @@ public static partial class Game
             charges.Effective(ChargeType.Frenzy) - charges.Limits(ChargeType.Frenzy).Minimum);
         if (removable > 0) charges.State.Lose(ChargeType.Frenzy, removable, charges.Limits(ChargeType.Frenzy));
         int perCharge = Own(Stat.SkillEffectDurationPlusPctPerRemovableFrenzyCharge);
-        double seconds = SkillDurationModifiers.Seconds(Own(Stat.BaseSkillEffectDuration), PlayerStat,
-            key => Own(key) + (key == SkillDurationModifiers.IncreasedDuration ? perCharge * removable : 0));
+        double seconds = RecipientEffectTime.BuffSeconds(SkillDurationModifiers.Seconds(Own(Stat.BaseSkillEffectDuration), PlayerStat,
+            key => Own(key) + (key == SkillDurationModifiers.IncreasedDuration ? perCharge * removable : 0)), PlayerStat);
         var buff = set.PhaseRun ??= new();
         double now = AreaTime(player);
         buff.Skill = skillId;
@@ -270,8 +276,8 @@ public static partial class Game
         if (now >= run.Until) return;
         var own = SupportedSkill(player, run.Skill).Stats;
         var playerStats = CharacterPlayerStats(player);
-        double damageSeconds = SkillDurationModifiers.Seconds(GolemStat(own, Stat.BaseSecondarySkillEffectDuration),
-            key => GolemStat(playerStats, key), key => GolemStat(own, key));
+        double damageSeconds = RecipientEffectTime.BuffSeconds(SkillDurationModifiers.Seconds(GolemStat(own, Stat.BaseSecondarySkillEffectDuration),
+            key => GolemStat(playerStats, key), key => GolemStat(own, key)), key => GolemStat(playerStats, key));
         var used = SupportedSkill(player, skillId);
         double swing = attackSeconds ?? (used.Effect >= 0 && SkillsFor(player).IsAttack(used.Effect)
             ? SupportedAttackSeconds(player, skillId) : 0);
@@ -299,7 +305,9 @@ public static partial class Game
         var own = gem.Stats;
         var playerStats = CharacterPlayerStats(player);
         int Own(uint key) => GolemStat(own, key);
-        double seconds = SkillDurationModifiers.Seconds(Own(Stat.BaseSkillEffectDuration), key => GolemStat(playerStats, key), Own);
+        double seconds = RecipientEffectTime.BuffSeconds(
+            SkillDurationModifiers.Seconds(Own(Stat.BaseSkillEffectDuration), key => GolemStat(playerStats, key), Own),
+            key => GolemStat(playerStats, key));
         var buff = SelfBuffs.GetValue(player, _ => new()).BloodRage ??= new();
         buff.Level = gem.Level;
         buff.Skill = skillId;

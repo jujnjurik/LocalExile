@@ -6,6 +6,25 @@ namespace GameServer.Gateway.Tests;
 
 public sealed class MomentumSupportTests
 {
+    // buff_time_passed_+% ("Buffs on you expire N% faster"): the 1.5 s Swiftness ends after 1 s at +50%.
+    [Fact]
+    public async Task Swiftness_ends_by_the_buff_time_passed_rate()
+    {
+        using var f = new Fixture();
+        using var rate = GameEvents.PlayerStatSources.Add("Game", (owner, values) =>
+        {
+            if (ReferenceEquals(owner, f.Player)) values[Stat.BuffTimePassedPlusPct] = 50;
+            return values;
+        });
+        Assert.True(await f.Cast());
+        Assert.True(await f.Cast());
+        ushort instance = f.Player.Area.Buffs.Next;
+        Assert.True(await f.Cast());
+        f.Player.Area.Buffs.Publish();
+        var swiftness = InstanceEntities.AddBuff(f.Player.Id, instance, 2221, f.Player.Id, u68: Buff.Seconds(1));
+        Assert.Contains(f.Player.Area.Delta.Take(), record => record.Bytes.AsSpan().SequenceEqual(swiftness));
+    }
+
     [Fact]
     public async Task Paid_stationary_attacks_speed_up_the_next_attack_and_spend_the_cap_on_swiftness()
     {
