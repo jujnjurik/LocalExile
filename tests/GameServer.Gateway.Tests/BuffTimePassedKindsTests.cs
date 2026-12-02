@@ -98,10 +98,10 @@ public sealed class BuffTimePassedKindsTests
             var rage = Game.GemSkillEffects(player).Single(g => Game.SkillsFor(player).EffectId(g.Effect) == "BloodRage");
             Assert.True(await Game.CastSelfBuff(player, phase.Id, phase.Effect));
             Assert.True(await Game.CastSelfBuff(player, rage.Id, rage.Effect));
-            var (phaseSeconds, phaseUntil) = Game.SelfBuffTimes(player, "PhaseRun")!.Value;
+            var (phaseSeconds, phaseUntil, _) = Game.SelfBuffState(player, "PhaseRun")!.Value;
             Assert.InRange(phaseUntil - Game.AreaTime(player), phaseSeconds - 1, phaseSeconds);
             Game.SelfBuffsOnKill(player);
-            var (rageSeconds, rageUntil) = Game.SelfBuffTimes(player, "BloodRage")!.Value;
+            var (rageSeconds, rageUntil, _) = Game.SelfBuffState(player, "BloodRage")!.Value;
             Assert.InRange(rageUntil - Game.AreaTime(player), rageSeconds - 1, rageSeconds);
             return (phaseSeconds, 0, rageSeconds, rageUntil);
         }

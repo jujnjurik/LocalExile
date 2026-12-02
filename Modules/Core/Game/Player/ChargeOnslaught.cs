@@ -29,7 +29,8 @@ public static partial class Game
 
     public static IEnumerable<UtilityFlasks.Source> ChargeOnslaughtSources(Player player, Func<uint, int> character) =>
         ChargeOnslaughtActive(player) && ItemsFor(player).Onslaught is { } onslaught
-            ? UtilityFlasks.OnslaughtSources(onslaught, Math.Max(0, 1 + character(Stat.OnslaughtEffectPlusPct) / 100d)) : [];
+            ? UtilityFlasks.OnslaughtSources(onslaught,
+                Math.Max(0, 1 + (character(Stat.OnslaughtEffectPlusPct) + BuffEffectOnSelf.Increase(character)) / 100d)) : [];
 
     sealed class ChargeOnslaughtVisual { public bool Active; }
     static readonly Store<Player, ChargeOnslaughtVisual> ChargeOnslaughtVisuals = new();

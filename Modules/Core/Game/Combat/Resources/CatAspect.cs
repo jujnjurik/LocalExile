@@ -374,7 +374,7 @@ public static partial class Game
     public static IEnumerable<UtilityFlasks.Source> CatOnslaughtSources(Player player, Func<uint, int> character) =>
         CatOnslaughtActiveLocked(player) && ItemsFor(player).Onslaught is { } onslaught
             ? UtilityFlasks.OnslaughtSources(onslaught,
-                Math.Max(0, 1 + character(Stat.OnslaughtEffectPlusPct) / 100.0)) : [];
+                Math.Max(0, 1 + (character(Stat.OnslaughtEffectPlusPct) + BuffEffectOnSelf.Increase(character)) / 100.0)) : [];
 
     public static CatAspectPhaseStats CatAspectPhaseStatsLocked(Player player, int auraEffectPct,
         Func<uint, int> raw)

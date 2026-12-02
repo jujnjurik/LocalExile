@@ -85,6 +85,15 @@ public sealed class ShrineAscendancyAndGearTests
             Assert.Equal(30, withGear[Key("maximum_life_+%")]);
             // BrutalLesser base damage_+% is 20 -> with 50% increased shrine effect = 30
             Assert.Equal(30, withGear[Key("damage_+%")]);
+            // buff_effect_on_self_+% (a shrine's buff is a buff on the player) joins the same increase.
+            int Life(int shrineEffect, int buffEffect) => ShrineGearEffects.AddStats(player, new Dictionary<uint, int>
+            {
+                [Key("has_unique_massive_shrine_effect")] = 1,
+                [Key("shrine_buff_effect_on_self_+%")] = shrineEffect,
+                [Key("buff_effect_on_self_+%")] = buffEffect,
+            })[Key("maximum_life_+%")];
+            Assert.Equal(30, Life(0, 50));
+            Assert.Equal(40, Life(50, 50));
 
             // Woodland Shrines (AscendancyCustomPathfinder12) grants Lv20 TriggeredSummonLesserShrine through LesserShrines
             ushort woodlandId = Program.Passives.FindById("AscendancyCustomPathfinder12")!.GraphId;
