@@ -13,7 +13,7 @@ public static partial class Game
     static readonly Store<Player, ChaoticMightState> ChaoticMight = new();
     const int ChaoticMightPhysicalAsChaos = 30;
 
-    static void GainChaoticMightOnKill(Player player, double now)
+    internal static void GainChaoticMightOnKill(Player player, double now)
     {
         if (player.PlayerLife == 0 || !RandomRolls.Chance(
             CharacterPlayerStats(player).GetValueOrDefault(Stat.ChanceToGainOldUnholyMightOnKillFor10SecondsPct), 100, AreaRng(player)))
