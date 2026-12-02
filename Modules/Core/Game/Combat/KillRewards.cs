@@ -35,7 +35,8 @@ public static partial class Game
         var resolved = stats ?? PlayerStatValues(player);
         int seconds = resolved.GetValueOrDefault(Stat.GainAdrenalineForXSecondsOnKill);
         if (seconds <= 0 || player.WardBreak.Adrenaline(now)) return false;
-        if (!player.WardBreak.GrantAdrenaline(now, seconds * 1000, Stat.GainAdrenalineForXSecondsOnKill)) return false;
+        if (!player.WardBreak.GrantAdrenaline(now, seconds * 1000, Stat.GainAdrenalineForXSecondsOnKill,
+            RecipientEffectTime.Rate(1, resolved.GetValueOrDefault))) return false;
         ApplyOnGainAdrenalineEffectsLocked(player, now, resolved);
         EnsureWardBreakPools(player);
         MarkPlayerStats(player, PlayerStatStep.Sources);

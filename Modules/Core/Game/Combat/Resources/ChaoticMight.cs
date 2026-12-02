@@ -20,7 +20,7 @@ public static partial class Game
             return;
         var state = ChaoticMight.GetOrCreateValue(player);
         state.Epoch = player.IncomingHitEpoch;
-        state.Until = now + 10;
+        state.Until = now + RecipientEffectTime.BuffSeconds(10, key => PlayerStat(player, key));
         MarkPlayerStats(player, PlayerStatStep.Sources);
         PresentStats(player);
     }

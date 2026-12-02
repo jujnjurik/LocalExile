@@ -10,6 +10,20 @@ namespace GameServer.Gateway.Tests;
 /// </summary>
 public sealed class AlchemistsGeniusTests
 {
+    // buff_time_passed_+% ("Buffs on you expire N% faster"): the 4 s buff ends after 2 s at +100%.
+    [Fact]
+    public void The_buff_ends_by_the_buff_time_passed_rate()
+    {
+        using var fixture = new TriggeredSummonTests.Fixture();
+        var player = fixture.Player;
+        using var statSub = GameEvents.PlayerStatSources.Add("Game", (p, s) =>
+            !ReferenceEquals(p, player) ? s
+            : new Dictionary<uint, int>(s) { [Stat.GainAlchemistsGeniusOnFlaskUsePct] = 100, [Stat.BuffTimePassedPlusPct] = 100 });
+        Game.TryGrantAlchemistsGenius(player);
+        Assert.True(player.AlchemistsGenius.Active);
+        Assert.InRange(player.AlchemistsGenius.Ends - Game.AreaTime(player), 1.5, 2.0);
+    }
+
     [Fact]
     public async Task A_flask_use_grants_the_buff_which_raises_the_running_flask_until_its_deadline()
     {

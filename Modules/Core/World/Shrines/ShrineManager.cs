@@ -356,6 +356,9 @@ public static class ShrineManager
         int duration = Stat(global::Stat.ShrineEffectDurationPlusPct) + (MapModsOf(player)?.Get(global::Stat.MapPlayerShrineEffectDurationPlusPct) ?? 0);
         if (mapGranted && !definition.Lesser) duration += MapModsOf(player)?.Get(global::Stat.MapShrineGrantedPlayerBuffDurationPlusPct) ?? 0;
         shrine.Duration = Math.Clamp(shrine.Duration * Math.Max(0L, 100L + duration) / 100, 0, int.MaxValue);
+        // The shrine's buff expires under the player's buff_time_passed_+% ("Buffs on you expire N% faster").
+        double timeRate = global::RecipientEffectTime.Rate(1, Stat);
+        if (timeRate != 1 && shrine.Duration > 0) shrine.Duration = (int)Math.Max(1, Math.Round(shrine.Duration / timeRate));
         int effectPercent = ShrineGearEffects.EffectiveShrineEffectPct(player, Stat, mapGranted && !definition.Lesser);
         if (effectPercent != 0)
             shrine.Stats = shrine.Stats.Select(s => (s.Key, s.Key is global::Stat.HasShrineEffect or global::Stat.AlwaysCrit

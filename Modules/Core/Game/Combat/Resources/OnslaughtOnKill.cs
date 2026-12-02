@@ -20,6 +20,9 @@ public sealed class KillOnslaught
     public int TauntedKillMs;
     public int EnemyOnslaughtChance, EnemyChaoticMightChance;
     public double Until = double.NegativeInfinity;
+    /// <summary>The player's buff_time_passed_+% for this buff (1 = normal): a gain of N seconds ends after N / Rate.
+    /// Set when the stats are built; a gain already running keeps the deadline it was given.</summary>
+    public double Rate = 1;
     public double SentUntil = double.NegativeInfinity;
     public ushort Buff;
     // A refresh that moves the shown deadline by less than this keeps the client's buff: a hit every tick would
@@ -55,8 +58,10 @@ public sealed class KillOnslaught
 
     public bool Gain(double now, double seconds)
     {
-        if (seconds <= 0 || now + seconds <= Until) return false;
-        Until = now + seconds;
+        if (seconds <= 0) return false;
+        double until = now + seconds / Rate;
+        if (until <= Until) return false;
+        Until = until;
         return true;
     }
 
@@ -92,6 +97,7 @@ public static partial class Game
         var rolls = ItemEffectRules.Enabled ? ItemEffectRules.Current.OnslaughtRolls(get) : KillOnslaught.From(get);
         var onslaught = KillOnslaughtOf(player);
         onslaught.Rolls = rolls;
+        onslaught.Rate = RecipientEffectTime.Rate(1, get);
         onslaught.HitMs = get(Stat.GainOnslaughtOnHitDurationMs);
         onslaught.TauntedKillMs = get(Stat.OnslaughtBuffDurationOnKillingTauntedEnemyMs);
         onslaught.EnemyOnslaughtChance = get(Stat.ChanceToGrantNearbyEnemiesOnslaughtOnKillPct);

@@ -47,6 +47,7 @@ public static partial class Game
     public static void GainPhasing(Player player, double seconds)
     {
         double now = AreaTime(player);
+        seconds = RecipientEffectTime.BuffSeconds(seconds, key => PlayerStat(player, key));
         if (now + seconds <= player.PhasingUntil) return;
         player.PhasingUntil = now + seconds;
         if (player.PlayerLife > 0) player.Area.Buffs.Set(player.Id, PhasingBuff(player, seconds));

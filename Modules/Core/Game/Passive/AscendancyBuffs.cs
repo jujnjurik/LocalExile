@@ -111,10 +111,10 @@ public static partial class Game
             return latest;
         }
 
-        public void AddGaleForce(double now)
+        public void AddGaleForce(double now, double timeRate = 1)
         {
             PruneGaleForce(now);
-            double until = now + GaleForceDurationSeconds;
+            double until = now + GaleForceDurationSeconds / timeRate;
             if (GaleForceExpiries.Count >= GaleForceMaxStacks)
             {
                 int earliest = 0;
@@ -284,7 +284,7 @@ public static partial class Game
         }
         if (!hasGaleSource) return;
         var state = AscendancyBuffStates.GetOrCreateValue(player);
-        state.AddGaleForce(now);
+        state.AddGaleForce(now, RecipientEffectTime.Rate(1, key => PlayerStat(player, key)));
         PresentGaleForceLocked(player, state, now);
         MarkPlayerStats(player, PlayerStatStep.Sources);
     }
@@ -311,7 +311,8 @@ public static partial class Game
         if (player.PlayerLife == 0 || player.Closed || player.LeavingArea) return false;
         int seconds = stats.GetValueOrDefault(Stat.GainAdrenalineForXSecondsOnLowLifeUnlessYouHaveAdrenaline);
         if (seconds <= 0 || player.WardBreak.Adrenaline(now) || !CriticalOnLowLife(player, stats)) return false;
-        if (!player.WardBreak.GrantAdrenaline(now, seconds * 1000, Stat.GainAdrenalineForXSecondsOnLowLifeUnlessYouHaveAdrenaline))
+        if (!player.WardBreak.GrantAdrenaline(now, seconds * 1000, Stat.GainAdrenalineForXSecondsOnLowLifeUnlessYouHaveAdrenaline,
+            RecipientEffectTime.Rate(1, stats.GetValueOrDefault)))
             return false;
         ApplyOnGainAdrenalineEffectsLocked(player, now, stats);
         EnsureWardBreakPools(player);
