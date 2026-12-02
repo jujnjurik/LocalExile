@@ -220,7 +220,8 @@ public static partial class Game
     {
         static bool Temporary(AuraCatalog.Aura aura) => aura.EffectId == "Smite" || TimedVaalAuraBuffRows.ContainsKey(aura.EffectId);
         if (!player.Auras.Values.Any(Temporary) && !player.ReceivedAuras.Values.Any(Temporary)) return;
-        WithTemporaryAuraStats(AffectingAuras(player), player.Pools.AuraEffectPct, stats);
+        WithTemporaryAuraStats(AffectingAuras(player),
+            BuffEffectOnSelf.AuraEffect(player.Pools.AuraEffectPct, key => stats.TryGetValue(key, out int v) ? v : 0), stats);
         if (player.Auras.Values.Any(a => a.AffectsSelf && a.EffectId == "VaalGrace"))
             stats[Stat.DamageTakenFromSuppressedHitsIsUnlucky] = 1;
     }

@@ -123,7 +123,8 @@ public static partial class Game
             stats[Stat.CurrentMomentum] = state.Stacks;
         }
         if (state.Until <= now) return;
-        stats[Stat.BaseMovementVelocityPlusPct] = ActorScale.Saturate((long)stats.GetValueOrDefault(Stat.BaseMovementVelocityPlusPct) + state.Movement);
+        stats[Stat.BaseMovementVelocityPlusPct] = ActorScale.Saturate((long)stats.GetValueOrDefault(Stat.BaseMovementVelocityPlusPct)
+            + BuffEffectOnSelf.Scale(state.Movement, k => stats.GetValueOrDefault(k)));
         StatsChangeAt(state.Until, () => AreaTime(player));
     }
 

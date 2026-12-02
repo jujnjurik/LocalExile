@@ -147,7 +147,7 @@ public static partial class Game
                 }
                 if (strongest && value != 0)
                     stats[key] = ActorScale.Add(key, stats.GetValueOrDefault(key),
-                        ScaleReceivedBuff(value, receivedEffect));
+                        key is Stat.NoInherentRageLoss or Stat.AffectedByAWarcry ? value : ScaleReceivedBuff(value, receivedEffect));
             }
         }
     }
