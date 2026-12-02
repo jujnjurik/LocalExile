@@ -1075,7 +1075,9 @@ public static partial class Game
         int speed = Get(Stat.SupportSlashingBuffAttackSpeedPlusPctFinalToGrant);
         if (milliseconds <= 0 || speed <= 0) return;
         player.CombatRushUntil = Math.Max(player.CombatRushUntil, now + milliseconds / 1000.0);
-        player.CombatRushAttackSpeed = Math.Max(player.CombatRushAttackSpeed, speed);
+        // "Effect of Buffs on you" scales the speed the buff grants.
+        var own = StatSourceValues(player);
+        player.CombatRushAttackSpeed = Math.Max(player.CombatRushAttackSpeed, BuffEffectOnSelf.Scale(speed, k => own.GetValueOrDefault(k)));
     }
 
     public static double CombatRushMore(Player player, ushort skillId, SupportedGem gem, double now)

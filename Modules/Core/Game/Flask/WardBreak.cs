@@ -75,7 +75,8 @@ public static partial class Game
             && now < state.TimedAdrenalineUntil && StatsChangeInAnd(state.TimedAdrenalineUntil - now);
         if (player.PlayerLife > 0 && (timedAdrenaline || flameTouched && state.SustainedAdrenaline))
             foreach (var (key, value) in WardBreakEffects.AdrenalineStats)
-                sources[key] = (int)Math.Clamp((long)sources.GetValueOrDefault(key) + value, int.MinValue, int.MaxValue);
+                sources[key] = (int)Math.Clamp((long)sources.GetValueOrDefault(key) + BuffEffectOnSelf.Scale(value, k => sources.GetValueOrDefault(k)),
+                    int.MinValue, int.MaxValue);
         return sources;
     }
 

@@ -1849,11 +1849,13 @@ public static partial class Game
         List<AuraCatalog.Aura> auras;
         auras = AffectingAuras(player);
         var minionAuras = SelectMinionAuras(player, player.Id, auras, bonus.AuraEffectPct);
+        // "Effect of Buffs on you" adds to the effect an aura has on the player, not to the one it shares with allies.
+        int selfAuraEffect = BuffEffectOnSelf.AuraEffect(bonus.AuraEffectPct, key => sources.GetValueOrDefault(key));
         int auraPerHerald = sources.GetValueOrDefault(Stat.AuraEffectOnSelfFromSkillsPlusPctPerHeraldEffectingYou);
         var ownAuraProjection = WithHeraldScaledOwnAuras(auras, SkillsFor(player), auraPerHerald,
             auraPerHerald == 0 ? 0 : ActiveHeraldCount(auras));
-        var aura = AuraCatalog.Bonus(ownAuraProjection.Where(a => a.AffectsSelf), bonus.AuraEffectPct, SkillsFor(player), Stats);
-        aura = WithTemporaryAuraBonus(auras, bonus.AuraEffectPct, aura);
+        var aura = AuraCatalog.Bonus(ownAuraProjection.Where(a => a.AffectsSelf), selfAuraEffect, SkillsFor(player), Stats);
+        aura = WithTemporaryAuraBonus(auras, selfAuraEffect, aura);
         // Commander of Darkness ("You and nearby Allies have +30% to Elemental Resistances"): applies to the caster
         // even with zero active auras, deduplicated against any Commander resistance already counted by AuraCatalog.
         int ownCommanderRes = Math.Max(0, sources.GetValueOrDefault(Stat.ElementalResistancesPlusPctForYouAndAlliesAffectedByYourAuras));
@@ -1865,7 +1867,7 @@ public static partial class Game
             foreach (var (key, value) in sentinel.Stats)
                 if (key == Stat.BaseChaosDamageResistancePct) sentinelChaos += value;
         int CatInput(uint key) => sources.GetValueOrDefault(key);
-        var cat = CatAspectPhaseStatsLocked(player, bonus.AuraEffectPct, CatInput);
+        var cat = CatAspectPhaseStatsLocked(player, selfAuraEffect, CatInput);
         bool ignoreAttributeRequirements = EquipmentStat(Stat.KeystoneSupremeProdigy) != 0;
         bonus = bonus with
         {
@@ -1983,7 +1985,7 @@ public static partial class Game
         // increases, so the pools, the panel and the spell consumers read them from one place and nothing counts them
         // twice. The bonus already includes Purity.
         var resistanceSources = new Dictionary<uint, int>(sources);
-        foreach (var (key, value) in AuraCatalog.ResistanceStats(auras.Where(a => a.AffectsSelf), bonus.AuraEffectPct, SkillsFor(player), Stats))
+        foreach (var (key, value) in AuraCatalog.ResistanceStats(auras.Where(a => a.AffectsSelf), selfAuraEffect, SkillsFor(player), Stats))
             resistanceSources[key] = resistanceSources.GetValueOrDefault(key) + value;
         int mapTemporalChains = 0;
         var hexMap = MapModsOf(player);

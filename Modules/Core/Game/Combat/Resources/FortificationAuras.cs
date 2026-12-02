@@ -205,7 +205,10 @@ public static partial class Game
             alternate = (stats ?? player.StatSourcesCache?.Sources)?.GetValueOrDefault(altKey) ?? 0;
         if (alternate != 0) return damage;
         var value = EvaluateFortificationLocked(player, now, stats).Value;
-        return value.Current == 0 ? damage : (int)Math.Round(damage * value.HitDamageFactor);
+        if (value.Current == 0) return damage;
+        // The damage a stack takes off is the buff's effect ("Effect of Buffs on you" scales it).
+        var effect = stats ?? player.StatSourcesCache?.Sources;
+        return (int)Math.Round(damage * Math.Max(0d, 1d - value.Current / 100d * BuffEffectOnSelf.Multiplier(k => effect?.GetValueOrDefault(k) ?? 0)));
     }
 
     public static FortificationShare? OwnFortificationShareLocked(Player player, double now)
