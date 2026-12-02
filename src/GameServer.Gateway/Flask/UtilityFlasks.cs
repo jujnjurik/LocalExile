@@ -289,7 +289,10 @@ public static class UtilityFlasks
         double seconds = u.Seconds * (100.0 + Get(Stat.LocalFlaskDurationPlusPct)) / 100.0
             * (100.0 + durationInc) / 100.0 * (100.0 + flask.Quality) / 100.0
             * (100.0 + Get(Stat.LocalFlaskDurationPlusPctFinal)) / 100.0;
-        double effect = FlaskEffectScaling.Multiplier(character, playerLevel, Get(Stat.LocalFlaskEffectPlusPct),
+        // A utility flask's effect is a buff on the player: buff_effect_on_self_+% joins its increased effect. (A life or mana
+        // flask's recovery is not a buff and does not take it.)
+        double effect = FlaskEffectScaling.Multiplier(character, playerLevel,
+            Get(Stat.LocalFlaskEffectPlusPct) + BuffEffectOnSelf.Increase(character),
             flask.Rarity == ItemRarity.Magic ? character(Stat.MagicUtilityFlaskEffectPlusPct) : 0, finalMultiplier);
         bool Applies(uint stat) => SupportOf(stat) != Support.Unsupported;
         List<Source> stats = [.. u.Stats.Where(s => Applies(s.Stat))

@@ -129,11 +129,11 @@ public static partial class Game
     }
     static readonly RuleTable<Player, SelfBuffSet> SelfBuffs = new();
 
-    /// <summary>A running Phase Run, its damage buff or Blood Rage: its full duration and its end (area clock).</summary>
-    internal static (double Seconds, double Until)? SelfBuffTimes(Player player, string effect) =>
+    /// <summary>A running Phase Run, its damage buff or Blood Rage: its full duration, its end (area clock) and its stats.</summary>
+    internal static (double Seconds, double Until, IReadOnlyDictionary<uint, int> Stats)? SelfBuffState(Player player, string effect) =>
         SelfBuffs.TryGetValue(player, out var set)
         && (effect switch { "PhaseRun" => set.PhaseRun, "PhaseRunDamage" => set.PhaseRunDamage, _ => set.BloodRage }) is { } buff
-            ? (buff.Seconds, buff.Until) : null;
+            ? (buff.Seconds, buff.Until, buff.Stats) : null;
 
     static ushort BuffRow(string id, ushort fallback)
     {
@@ -256,8 +256,9 @@ public static partial class Game
         buff.Seconds = seconds;
         buff.Until = now + seconds;
         buff.Stats.Clear();
-        buff.Stats[Stat.BaseMovementVelocityPlusPct] = Own(Stat.BaseMovementVelocityPlusPct);
-        buff.Stats[Stat.StealthPlusPct] = Own(Stat.StealthPlusPct);
+        // buff_effect_on_self_+% scales the numbers; Phasing is not one.
+        buff.Stats[Stat.BaseMovementVelocityPlusPct] = BuffEffectOnSelf.Scale(Own(Stat.BaseMovementVelocityPlusPct), PlayerStat);
+        buff.Stats[Stat.StealthPlusPct] = BuffEffectOnSelf.Scale(Own(Stat.StealthPlusPct), PlayerStat);
         if (Own(Stat.PhaseThroughObjects) != 0) player.PhasingUntil = Math.Max(player.PhasingUntil, buff.Until);
         if (removable > 0) ProjectilesFor(player).PresentCharges();
         Console.WriteLine($"[gateway] {player.Connection.Remote} Phase Run: {seconds:0.###} s ({removable} Frenzy Charges consumed), "
@@ -298,7 +299,7 @@ public static partial class Game
     // attack speed, its physical attack life leech and Frenzy Charge chance on kill, and physical degeneration of its
     // base_physical_damage_%_of_maximum_life/energy_shield_to_deal_per_minute (lethal, as the trial traps' is; energy
     // shield first). A kill while it lasts refreshes its duration (ActiveSkills blood_rage); a new cast restarts it.
-    // shortcut: increased buff effect and the degeneration's damage-over-time modifiers are not applied.
+    // shortcut: the degeneration's damage-over-time modifiers are not applied.
     static async Task StartBloodRage(Player player, ushort skillId)
     {
         var gem = SupportedSkill(player, skillId);
@@ -314,9 +315,11 @@ public static partial class Game
         buff.Seconds = seconds;
         buff.Until = AreaTime(player) + seconds;
         buff.Stats.Clear();
-        buff.Stats[Stat.AttackSpeedPlusPct] = Own(Stat.AttackSpeedPlusPctGrantedFromSkill);
-        buff.Stats[Stat.LifeLeechFromPhysicalAttackDamagePermyriad] = Own(Stat.LifeLeechFromPhysicalAttackDamagePermyriad);
-        buff.Stats[Stat.AddFrenzyChargeOnKillPctChance] = Own(Stat.AddFrenzyChargeOnKillPctChance);
+        // buff_effect_on_self_+% scales the buff's numbers; its degeneration (a cost of the buff) is not scaled.
+        int PlayerStat(uint key) => GolemStat(playerStats, key);
+        buff.Stats[Stat.AttackSpeedPlusPct] = BuffEffectOnSelf.Scale(Own(Stat.AttackSpeedPlusPctGrantedFromSkill), PlayerStat);
+        buff.Stats[Stat.LifeLeechFromPhysicalAttackDamagePermyriad] = BuffEffectOnSelf.Scale(Own(Stat.LifeLeechFromPhysicalAttackDamagePermyriad), PlayerStat);
+        buff.Stats[Stat.AddFrenzyChargeOnKillPctChance] = BuffEffectOnSelf.Scale(Own(Stat.AddFrenzyChargeOnKillPctChance), PlayerStat);
         buff.LifeDegenPctPerMinute = Own(Stat.BasePhysicalDamagePctOfMaximumLifeToDealPerMinute);
         buff.ShieldDegenPctPerMinute = Own(Stat.BasePhysicalDamagePctOfMaximumEnergyShieldToDealPerMinute);
         UpdateBloodRageDegen(player, buff);
