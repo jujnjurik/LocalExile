@@ -230,7 +230,8 @@ public static partial class Game
         bool applied;
         applied = player.PlayerLife > 0 && KillOnslaughtOf(player).Applied;
         return applied && ItemsFor(player).Onslaught is { } onslaught
-            ? UtilityFlasks.OnslaughtSources(onslaught, Math.Max(0, 1 + character(Stat.OnslaughtEffectPlusPct) / 100.0)) : [];
+            ? UtilityFlasks.OnslaughtSources(onslaught,
+                Math.Max(0, 1 + (character(Stat.OnslaughtEffectPlusPct) + BuffEffectOnSelf.Increase(character)) / 100.0)) : [];
     }
 
     // The kill Onslaught's buff (timed like Adrenaline's) and, when it starts or ends, the pools, walk speed, stats and

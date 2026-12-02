@@ -87,7 +87,8 @@ public static partial class Game
     {
         var ordinary = UtilityFlasks.For(utility, flask, local, character, playerLevel, finalMultiplier);
         if (!ItemUtilityFlaskSources.Any(row => local.GetValueOrDefault(row.Local) != 0)) return ordinary;
-        double effect = FlaskEffectScaling.Multiplier(character, playerLevel, local.GetValueOrDefault(Stat.LocalFlaskEffectPlusPct),
+        double effect = FlaskEffectScaling.Multiplier(character, playerLevel,
+            local.GetValueOrDefault(Stat.LocalFlaskEffectPlusPct) + BuffEffectOnSelf.Increase(character),
             flask.Rarity == ItemRarity.Magic ? character(Stat.MagicUtilityFlaskEffectPlusPct) : 0, finalMultiplier);
         var sources = ordinary.Stats.ToList();
         foreach (var (input, target, flag) in ItemUtilityFlaskSources)

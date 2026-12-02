@@ -21,8 +21,9 @@ public static partial class Game
         if (skill is null || skill.GetValueOrDefault(Stat.SupportInnervateGainBuffOnKillingShockedEnemy) == 0
             || !victim.Hostile || player.PlayerLife == 0 || player.LeavingArea || !victim.Ailments.ShockedAtDeath(now)) return;
 
-        int minimum = skill.GetValueOrDefault(Stat.SupportInnervateMinimumAddedLightningDamage);
-        int maximum = skill.GetValueOrDefault(Stat.SupportInnervateMaximumAddedLightningDamage);
+        int PlayerStat(uint key) => playerStats.GetValueOrDefault(key);
+        int minimum = BuffEffectOnSelf.Scale(skill.GetValueOrDefault(Stat.SupportInnervateMinimumAddedLightningDamage), PlayerStat);
+        int maximum = BuffEffectOnSelf.Scale(skill.GetValueOrDefault(Stat.SupportInnervateMaximumAddedLightningDamage), PlayerStat);
         int milliseconds = ActorScale.Saturate((long)skill.GetValueOrDefault(Stat.SupportInnervateBuffBaseDurationMs)
             + skill.GetValueOrDefault(Stat.SupportInnervateBuffDurationMs));
         double seconds = RecipientEffectTime.BuffSeconds(SkillDurationModifiers.Seconds(milliseconds, key => playerStats.GetValueOrDefault(key),
