@@ -189,7 +189,6 @@ public static partial class Game
         candidates.AddRange(Supports.ItemCandidates(host, ItemsFor(player).Mods));
         AddBodyArmourAscendancySupports(player, host, candidates);
         candidates.AddRange(OffhandSupportsForMainHand(player, skillId, selected.Place.ItemId, equipment, places, requirements));
-        candidates.AddRange(AmuletSupportsForBody(player, skillId, selected.Place.ItemId, equipment, places, requirements));
         if (PearlSlotOf(selected.Place.Row) is int pearlSlot)
             candidates.AddRange(PearlSupports(player, skillId, pearlSlot, equipment, requirements?.Inactive ?? inactive));
         var supports = ResolveEquippedSupports(player, selected.Effect, ItemsFor(player).GemLevel(selected.Place.Gem),
@@ -459,32 +458,16 @@ public static partial class Game
     // OffhandSocketBase so they never collide with the main hand's own sockets.
     public const uint OffhandSupportsMainHandStat = Stat.SupportGemsSocketedInOffHandAlsoSupportMainHandSkills;
     public const int OffhandSocketBase = 100;
-    // The amulet's twin ("Socketed Support Gems in the amulet also support Skills from your Body Armour"): its sockets are
-    // numbered from AmuletSocketBase.
-    public const uint AmuletSupportsBodyStat = Stat.SupportGemsSocketedInAmuletAlsoSupportBodySkills;
-    public const int AmuletSocketBase = 300;
     static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, ushort), string> OffhandSupportLog = new();
 
     static List<GemSupports.Candidate> OffhandSupportsForMainHand(Player player, ushort skillId, uint selectedItem,
         IReadOnlyList<(byte Row, InventoryItem Item)> equipment, IReadOnlyList<(byte Row, uint ItemId, int Socket, Item Gem)> places,
-        GemRequirementSnapshot? requirements) =>
-        SupportsOfHostForTarget(player, skillId, selectedItem, equipment, places, requirements,
-            PlayerInventories.Offhand1, PlayerInventories.Weapon1, OffhandSupportsMainHandStat, OffhandSocketBase, "off-hand", "main-hand");
-
-    static List<GemSupports.Candidate> AmuletSupportsForBody(Player player, ushort skillId, uint selectedItem,
-        IReadOnlyList<(byte Row, InventoryItem Item)> equipment, IReadOnlyList<(byte Row, uint ItemId, int Socket, Item Gem)> places,
-        GemRequirementSnapshot? requirements) =>
-        SupportsOfHostForTarget(player, skillId, selectedItem, equipment, places, requirements,
-            PlayerInventories.Amulet, PlayerInventories.BodyArmour, AmuletSupportsBodyStat, AmuletSocketBase, "amulet", "body-armour");
-
-    static List<GemSupports.Candidate> SupportsOfHostForTarget(Player player, ushort skillId, uint selectedItem,
-        IReadOnlyList<(byte Row, InventoryItem Item)> equipment, IReadOnlyList<(byte Row, uint ItemId, int Socket, Item Gem)> places,
-        GemRequirementSnapshot? requirements, byte hostRow, byte targetRow, uint stat, int socketBase, string hostName, string targetName)
+        GemRequirementSnapshot? requirements)
     {
         var result = new List<GemSupports.Candidate>();
-        if (equipment.FirstOrDefault(e => e.Row == targetRow).Item?.Id != selectedItem
-            || equipment.FirstOrDefault(e => e.Row == hostRow).Item is not { } offhand
-            || !HasModStat(player, offhand.Item, stat)
+        if (equipment.FirstOrDefault(e => e.Row == PlayerInventories.Weapon1).Item?.Id != selectedItem
+            || equipment.FirstOrDefault(e => e.Row == PlayerInventories.Offhand1).Item is not { } offhand
+            || !HasModStat(player, offhand.Item, OffhandSupportsMainHandStat)
             || (requirements is not null ? requirements.Inactive.Contains(offhand.Id) : IsInactive(player, offhand.Id)))
             return result;
         var local = ItemModStats.Local(offhand.Item, ItemsFor(player).Mods);
@@ -496,13 +479,13 @@ public static partial class Game
                     + (gem.Colour is >= 1 and <= 3 && (int)offhand.Item.Sockets[p.Socket].Colour == gem.Colour ? 10 : 0);
                 var variant = gem.Variant(p.Gem.GemVariant);
                 foreach (int effect in new[] { variant.Effect, variant.Effect2 }.Where(e => e >= 0))
-                    result.Add(new(effect, EffectiveGemLevel(player, p.Gem, bonus.Level), quality, socketBase + p.Socket));
+                    result.Add(new(effect, EffectiveGemLevel(player, p.Gem, bonus.Level), quality, OffhandSocketBase + p.Socket));
             }
         string summary = string.Join(", ", result.Select(c => $"{Supports.Of(c.Effect)?.Id} L{c.Level} Q{c.Quality}"));
         if (OffhandSupportLog.TryGetValue((CharacterName(player), skillId), out var last) is false || last != summary)
         {
             OffhandSupportLog[(CharacterName(player), skillId)] = summary;
-            Console.WriteLine($"[gateway] {CharacterName(player)}: {hostName} {offhand.Id} supports {targetName} skill {skillId}: {(summary.Length > 0 ? summary : "none")}");
+            Console.WriteLine($"[gateway] {CharacterName(player)}: off-hand {offhand.Id} supports main-hand skill {skillId}: {(summary.Length > 0 ? summary : "none")}");
         }
         return result;
     }
@@ -571,15 +554,8 @@ public static partial class Game
     {
         uint host = parent.WornGrant?.Host ?? parent.Host;
         int socket = support.Gem.Socket;
-        if (socket >= AmuletSocketBase)
-        {
-            var amulet = ItemsOf(player).EquipmentSnapshot().FirstOrDefault(item => item.Row == PlayerInventories.Amulet).Item;
-            if (amulet is null) return null;
-            host = amulet.Id;
-            socket -= AmuletSocketBase;
-        }
-        else if (socket >= PearlSocketBase) return null;
-        else if (socket >= OffhandSocketBase)
+        if (socket >= PearlSocketBase) return null;
+        if (socket >= OffhandSocketBase)
         {
             var offhand = ItemsOf(player).EquipmentSnapshot().FirstOrDefault(item => item.Row == PlayerInventories.Offhand1).Item;
             if (offhand is null) return null;
