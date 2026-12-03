@@ -323,7 +323,11 @@ public static partial class Game
         int Target(uint name) => m.Effects[name];
         double area = AilmentArea(playerStats, _ => 0, spell: false);
         if (playerStats(Stat.ChillEnemyWhenHitDurationMs) is > 0 and int ms)
-            InflictedLocked(player, m, m.Ailments.WithoutDamage(Kind.Chill, ms / 1000.0, now, playerStats, Target, area, stated: 30));
+        {
+            int stated = ChillWhenHitMagnitude(playerStats);
+            InflictedLocked(player, m, m.Ailments.WithoutDamage(Kind.Chill, ms / 1000.0, now,
+                ChillCapRaisedTo(playerStats, stated), Target, area, stated: stated));
+        }
         bool enemy = m is { Hostile: true, Dead: false, Life: > 0, EntranceGrace: false, Invulnerable: false };
         if (enemy && RandomRolls.Chance(playerStats(Stat.ApplyCoveredInAshToAttackerWhenHitPct), 100, random))
         {
@@ -1017,6 +1021,16 @@ public static partial class Game
         else ReflectAilmentsLocked(player, added, now, playerStats, random);
         return froze;
     }
+
+    /// <summary>The Action Speed reduction of the chill a player's gear puts on the enemy that hits them: the retail 30%, or the
+    /// server stat a mod grants.</summary>
+    internal static int ChillWhenHitMagnitude(Func<uint, int> playerStats) =>
+        playerStats(ServerStatIds.ChillEnemyWhenHitMagnitude) is > 0 and int magnitude ? magnitude : 30;
+
+    /// <summary>The player's stats with the chill cap (30% unless overridden) raised to a stated magnitude above it, for the one
+    /// chill that states it.</summary>
+    internal static Func<uint, int> ChillCapRaisedTo(Func<uint, int> playerStats, int stated) => name =>
+        name == Stat.ElementalistChillMaximumMagnitudeOverride ? Math.Max(playerStats(name), stated > 30 ? stated : 0) : playerStats(name);
 
     /// <summary>The Poison count on the player below which reflection continues: 0 without the flag stat. The retail flag rolls 1
     /// (fewer than 100 Poisons); a value above 1 is the limit itself.</summary>
