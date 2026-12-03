@@ -61,6 +61,10 @@ public static partial class Game
         return (int)Math.Min(200L, Math.Min(player.RecentEvents.Amount(StatConditions.ConsumedCorpse, now), 200L) * perCorpse);
     }
 
+    /// <summary>The most Fire penetration the overcapped Fire resistance gives: 0 without the flag stat. The retail flag rolls 1
+    /// (up to 200%); a value above 1 is the cap itself.</summary>
+    internal static int FirePenetrationCap(int flag) => flag <= 0 ? 0 : flag > 1 ? flag : 200;
+
     /// <summary>What a step hands on that is not a stat: the recovery baseline (the Recovery step's).</summary>
     public sealed class PlayerStepOutputs
     {
@@ -369,12 +373,13 @@ public static partial class Game
         {
             if (player.Pools.LightningOvercapCritPct is int overCrit and not 0 && Stat.CriticalStrikeChancePlusPct is var critInc)
                 stats[critInc] = (int)Math.Clamp((long)stats.GetValueOrDefault(critInc) + overCrit, int.MinValue, int.MaxValue);
-            bool firePenetration = GetIn(stats, Stat.OvercappedFireResistanceGainAsFirePenetration) != 0;
+            int firePenetrationCap = FirePenetrationCap(GetIn(stats, Stat.OvercappedFireResistanceGainAsFirePenetration));
+            bool firePenetration = firePenetrationCap > 0;
             int coldDot = GetIn(stats, Stat.ColdDamageOverTimeMultiplierPlusPer4PctOvercappedColdResistance);
             int missingResistanceDamage = GetIn(stats, Stat.ElementalDamagePlusPctPerMissingLightningColdFireResistance);
             if (firePenetration)
                 AddTo(stats, Stat.BaseReduceEnemyFireResistancePct,
-                    Math.Min(200, DamageModel.Overcap(Resistance(player, DamageType.Fire), MaxResistance(player, DamageType.Fire))));
+                    Math.Min(firePenetrationCap, DamageModel.Overcap(Resistance(player, DamageType.Fire), MaxResistance(player, DamageType.Fire))));
             if (coldDot != 0)
             {
                 int overcap = DamageModel.Overcap(Resistance(player, DamageType.Cold), MaxResistance(player, DamageType.Cold));
