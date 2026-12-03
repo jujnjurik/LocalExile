@@ -6,8 +6,12 @@ public static class ServerStatIds
     /// (chill_enemy_when_hit_duration_ms). 0 or absent keeps the retail 30%.</summary>
     public static uint ChillEnemyWhenHitMagnitude => Id(ref _chillWhenHit, "chill_enemy_when_hit_magnitude_%");
 
+    /// <summary>The most increased Area of Effect, in percent, that area_of_effect_+%_per_enemy_killed_recently gives (retail
+    /// text: up to 50%). 0 or absent keeps 50.</summary>
+    public static uint AreaPerKillCap => Id(ref _areaCap, "area_of_effect_per_enemy_killed_recently_cap_%");
+
     sealed record Named(StatCatalog Catalog, uint Id);
-    static Named? _chillWhenHit;
+    static Named? _chillWhenHit, _areaCap;
 
     static uint Id(ref Named? cache, string name)
     {

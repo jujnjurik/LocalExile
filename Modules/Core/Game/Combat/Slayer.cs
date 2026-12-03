@@ -43,6 +43,16 @@ public static class Slayer
     public static long AreaFromKills(Func<uint, int> get) =>
         Math.Min(50, (long)get(AreaPerEnemyKilled) * get(EnemiesKilledRecently));
 
+    /// <summary>increased Area of Effect per enemy killed recently (area_of_effect_+%_per_enemy_killed_recently): the product,
+    /// up to 50% (the retail text) or the cap the server stat grants.</summary>
+    public static long AreaFromKillsNative(Func<uint, int> get)
+    {
+        int perKill = get(Stat.AreaOfEffectPlusPctPerEnemyKilledRecently);
+        if (perKill <= 0) return 0;
+        int cap = get(ServerStatIds.AreaPerKillCap) is > 0 and int granted ? granted : 50;
+        return Math.Min(cap, (long)perKill * Math.Max(0, get(EnemiesKilledRecently)));
+    }
+
     /// <summary>A count stopped where the capped product above stops changing (10 enemies at +10 per enemy, 10 kills at
     /// 5% per kill). The tick compares these to decide a resend; the counts it sends stay uncapped, as other stats read
     /// them with their own caps (the client reads number_of_nearby_enemies in about ten calculators).</summary>
@@ -127,6 +137,9 @@ public static class Slayer
         // Impact's area joins the base form, which the panel's total and every skill read (as Rampage's does): the
         // client takes the player's stats as sent and evaluates none of them (04-player-entity.md §4.1a).
         Add(SkillArea.BaseIncreased, (int)AreaFromKills(name => name is var k ? stats.GetValueOrDefault(k) : 0));
+        // The native per-kill area stat (no Slayer name): the same server-side join, capped at the retail 50% unless a mod
+        // grants another cap.
+        Add(SkillArea.BaseIncreased, (int)AreaFromKillsNative(name => name is var k ? stats.GetValueOrDefault(k) : 0));
         Add(Stat.BaseMovementVelocityPlusPct, state.Movement);
         Add(Stat.AttackSpeedPlusPct, state.AttackSpeed);
         if (state.Close != 0)
