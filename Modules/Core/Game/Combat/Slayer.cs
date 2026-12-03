@@ -45,12 +45,20 @@ public static class Slayer
 
     /// <summary>increased Area of Effect per enemy killed recently (area_of_effect_+%_per_enemy_killed_recently): the product,
     /// up to 50% (the retail text) or the cap the server stat grants.</summary>
-    public static long AreaFromKillsNative(Func<uint, int> get)
+    public static long AreaFromKillsNative(IReadOnlyDictionary<uint, int> stats)
     {
-        int perKill = get(Stat.AreaOfEffectPlusPctPerEnemyKilledRecently);
+        int perKill = stats.GetValueOrDefault(Stat.AreaOfEffectPlusPctPerEnemyKilledRecently);
         if (perKill <= 0) return 0;
-        int cap = get(ServerStatIds.AreaPerKillCap) is > 0 and int granted ? granted : 50;
-        return Math.Min(cap, (long)perKill * Math.Max(0, get(EnemiesKilledRecently)));
+        int cap = stats.GetValueOrDefault(ServerStatIds.AreaPerKillCap) is > 0 and int granted ? granted : 50;
+        return Math.Min(cap, (long)perKill * Math.Max(0, stats.GetValueOrDefault(EnemiesKilledRecently)));
+    }
+
+    // The native item stat and its cap may come from a late source subscriber, after PlayerStats stamps the kill count.
+    internal static void AddNativeAreaFromKills(Dictionary<uint, int> stats)
+    {
+        long area = AreaFromKillsNative(stats);
+        if (area != 0)
+            stats[SkillArea.BaseIncreased] = ActorScale.Saturate(stats.GetValueOrDefault(SkillArea.BaseIncreased) + area);
     }
 
     /// <summary>A count stopped where the capped product above stops changing (10 enemies at +10 per enemy, 10 kills at
@@ -137,9 +145,6 @@ public static class Slayer
         // Impact's area joins the base form, which the panel's total and every skill read (as Rampage's does): the
         // client takes the player's stats as sent and evaluates none of them (04-player-entity.md §4.1a).
         Add(SkillArea.BaseIncreased, (int)AreaFromKills(name => name is var k ? stats.GetValueOrDefault(k) : 0));
-        // The native per-kill area stat (no Slayer name): the same server-side join, capped at the retail 50% unless a mod
-        // grants another cap.
-        Add(SkillArea.BaseIncreased, (int)AreaFromKillsNative(name => name is var k ? stats.GetValueOrDefault(k) : 0));
         Add(Stat.BaseMovementVelocityPlusPct, state.Movement);
         Add(Stat.AttackSpeedPlusPct, state.AttackSpeed);
         if (state.Close != 0)
@@ -180,11 +185,10 @@ public static class Slayer
             state.Kills.Clear();
         }
         int killed = state.KilledWithin(now), areaPerKill = Raw(player, AreaPerEnemyKilled);
-        bool readsKills = areaPerKill != 0 || Raw(player, MoreIfKilledRecently) != 0;
-        if (!readsKills) killed = 0;
         var currentStats = PlayerStatValues(player);
         bool otherNearby = OtherNearbyReaders.Any(n => currentStats.GetValueOrDefault(n) != 0);
-        bool otherKills = OtherKillReaders.Any(n => Raw(player, n) != 0);
+        bool otherKills = OtherKillReaders.Any(n => currentStats.GetValueOrDefault(n) != 0);
+        if (!otherKills && areaPerKill == 0 && Raw(player, MoreIfKilledRecently) == 0) killed = 0;
         int nearby = 0, close = 0, critPerEnemy = Raw(player, CritPerNearbyEnemy);
         bool countNearby = critPerEnemy != 0 || otherNearby;
         bool countClose = currentStats.GetValueOrDefault(AttackSpeedPerCloseEnemy) != 0;

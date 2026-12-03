@@ -384,6 +384,7 @@ public static partial class Game
         player.UtilityFlaskEffects.SetExpiryRate(now, RecipientEffectTime.Rate(16, Get));
         player.ElementalAilments.SetExpiryRate(now, RecipientEffectTime.Rate(2, Get));
         MadnessExpiryRateLocked(player, AreaTime(player), RecipientEffectTime.Rate(2, Get));
+        Slayer.AddNativeAreaFromKills(sources);
         return (sources, attributes, resolution);
     }
 
