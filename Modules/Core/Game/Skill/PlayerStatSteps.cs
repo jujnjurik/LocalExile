@@ -61,9 +61,9 @@ public static partial class Game
         return (int)Math.Min(200L, Math.Min(player.RecentEvents.Amount(StatConditions.ConsumedCorpse, now), 200L) * perCorpse);
     }
 
-    /// <summary>The most Fire penetration the overcapped Fire resistance gives: 0 without the flag stat. The retail flag rolls 1
-    /// (up to 200%); a value above 1 is the cap itself.</summary>
-    internal static int FirePenetrationCap(int flag) => flag <= 0 ? 0 : flag > 1 ? flag : 200;
+    /// <summary>The most Fire penetration from overcapped Fire resistance. Any nonzero stock flag uses the retail 200%.</summary>
+    internal static int FirePenetrationCap(int flag, int capOverride) =>
+        capOverride > 0 ? capOverride : flag != 0 ? 200 : 0;
 
     /// <summary>What a step hands on that is not a stat: the recovery baseline (the Recovery step's).</summary>
     public sealed class PlayerStepOutputs
@@ -373,7 +373,8 @@ public static partial class Game
         {
             if (player.Pools.LightningOvercapCritPct is int overCrit and not 0 && Stat.CriticalStrikeChancePlusPct is var critInc)
                 stats[critInc] = (int)Math.Clamp((long)stats.GetValueOrDefault(critInc) + overCrit, int.MinValue, int.MaxValue);
-            int firePenetrationCap = FirePenetrationCap(GetIn(stats, Stat.OvercappedFireResistanceGainAsFirePenetration));
+            int firePenetrationCap = FirePenetrationCap(GetIn(stats, Stat.OvercappedFireResistanceGainAsFirePenetration),
+                GetIn(stats, ServerStatIds.OvercappedFirePenetrationCapOverride));
             bool firePenetration = firePenetrationCap > 0;
             int coldDot = GetIn(stats, Stat.ColdDamageOverTimeMultiplierPlusPer4PctOvercappedColdResistance);
             int missingResistanceDamage = GetIn(stats, Stat.ElementalDamagePlusPctPerMissingLightningColdFireResistance);

@@ -193,6 +193,10 @@ public static class RadiusJewelCatalogue
         bool physicalToCold = false, coldToPhysical = false, suppressNotables = false;
         bool allocateDisconnected = false, suppressAllocatedSmalls = false, copyUnallocatedSmalls = false;
         bool strengthMeleeBonus = false, keystonesOnly = false;
+        bool lifeToMana = false;
+        int lifeToManaOverride = 0;
+        var catalog = Program.Stats;
+        uint? lifeToManaOverrideStat = catalog?.RegisteredServerId(ServerStatIds.RadiusLifeToManaPercentOverrideName);
         foreach (var mod in item.Mods)
         {
             if (mods.ByHash(mod.Hash) is not { } row) continue;
@@ -327,6 +331,11 @@ public static class RadiusJewelCatalogue
                     strengthMeleeBonus = true;
                     continue;
                 }
+                if (id == lifeToManaOverrideStat)
+                {
+                    lifeToManaOverride = Math.Max(lifeToManaOverride, mod.Values[i]);
+                    continue;
+                }
                 if (ScalingRules.TryGetValue(id, out var rule))
                 {
                     if (rule.Target is var target && rule.Count is var count)
@@ -352,7 +361,7 @@ public static class RadiusJewelCatalogue
                         AddMove(moves, Stat.MaximumLifePlusPct, Stat.MaximumEnergyShieldPlusPct);
                         break;
                     case Stat.LocalUniqueJewelLifeIncreasesAppliesToManaDoubled:
-                        moves.Add(LifeToManaMove(mod.Values[i]));
+                        lifeToMana |= mod.Values[i] != 0;
                         break;
                     case Stat.LocalUniqueJewelEnergyShieldIncreasesAppliesToArmourDoubled:
                         AddMove(moves, Stat.MaximumEnergyShieldPlusPct, Stat.PhysicalDamageReductionRatingPlusPct, 2);
@@ -363,6 +372,8 @@ public static class RadiusJewelCatalogue
                 }
             }
         }
+        if (lifeToMana || lifeToManaOverride > 0)
+            moves.Add(new(Stat.MaximumLifePlusPct, Stat.MaximumManaPlusPct, lifeToManaOverride > 0 ? lifeToManaOverride : 200, 100));
         bool validRing = RingRadii(ring).Outer > 0;
         if (radius == 0 && !validRing && EntryOf(item, mods) is { Radius: > 0 } entry) radius = entry.Radius;
         if (radius <= 0 && !validRing) return null;
@@ -453,11 +464,6 @@ public static class RadiusJewelCatalogue
         AddMove(result, Stat.StaffBlockPct, Stat.WithBowAdditionalBlockPct);
         return result;
     }
-
-    /// <summary>The life -> mana move of the "doubled" flag stat. The retail rolls 1 (200% of the value); a value above 1 is
-    /// the percentage of their value the moved increases and reductions apply at.</summary>
-    public static Move LifeToManaMove(int rolled) =>
-        new(Stat.MaximumLifePlusPct, Stat.MaximumManaPlusPct, rolled > 1 ? rolled : 200, 100);
 
     static void AddMove(List<Move> moves, uint from, uint to, int factor = 1)
     {

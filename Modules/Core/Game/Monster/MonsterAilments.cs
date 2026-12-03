@@ -981,7 +981,8 @@ public static partial class Game
             if (owned) AlchemistGroundOnAilmentLocked(player, m, DamageType.Chaos, now);
             if (m.Poisons.Stacks(now) > poisonStacksBefore || m.Poisons.Until > poisonUntilBefore)
                 ShowPoisonBuff(player, targetId, m, PoisonBuffToShow(player, m, now));
-            int reflectionCap = playerHit && PoisonReflectionLimit(Player(Stat.PoisonReflectedToSelf)) is > 0 and int poisonLimit ? poisonLimit
+            int reflectionCap = playerHit && PoisonReflectionLimit(Player(Stat.PoisonReflectedToSelf),
+                Player(ServerStatIds.PoisonReflectionThresholdOverride)) is > 0 and int poisonLimit ? poisonLimit
                 : (ownHit ?? playerHit) && sourceEffect >= 0
                     && Player(Stat.TravelSkillsPoisonReflectedToSelfUpTo5Poisons) != 0
                     && SkillsFor(player).IsTravel(sourceEffect) ? 5 : 0;
@@ -1034,7 +1035,8 @@ public static partial class Game
 
     /// <summary>The Poison count on the player below which reflection continues: 0 without the flag stat. The retail flag rolls 1
     /// (fewer than 100 Poisons); a value above 1 is the limit itself.</summary>
-    internal static int PoisonReflectionLimit(int flag) => flag <= 0 ? 0 : flag > 1 ? flag : 100;
+    internal static int PoisonReflectionLimit(int flag, int thresholdOverride) =>
+        thresholdOverride > 0 ? thresholdOverride : flag != 0 ? 100 : 0;
 
     static bool TryFleeFromHitLocked(Player player, SpawnedMonster monster, (int X, int Y) from, int chance, double now)
     {
