@@ -63,7 +63,7 @@ public static class RadiusJewelCatalogue
 
     /// <summary>One source -> target stat move and its multiplier. The radius is the item's
     /// <c>local_jewel_effect_base_radius</c>.</summary>
-    public sealed record Move(uint From, uint To, int Factor = 1);
+    public sealed record Move(uint From, uint To, int Factor = 1, int Divisor = 1);
     public sealed record Conversion(IReadOnlyList<Move> Moves, (uint From, uint To)? Swap, int Radius,
         IReadOnlyList<(uint Key, int Value)>? NotableStats = null,
         IReadOnlyList<(uint Key, int Value)>? AdditionStats = null,
@@ -352,7 +352,7 @@ public static class RadiusJewelCatalogue
                         AddMove(moves, Stat.MaximumLifePlusPct, Stat.MaximumEnergyShieldPlusPct);
                         break;
                     case Stat.LocalUniqueJewelLifeIncreasesAppliesToManaDoubled:
-                        AddMove(moves, Stat.MaximumLifePlusPct, Stat.MaximumManaPlusPct, 2);
+                        moves.Add(LifeToManaMove(mod.Values[i]));
                         break;
                     case Stat.LocalUniqueJewelEnergyShieldIncreasesAppliesToArmourDoubled:
                         AddMove(moves, Stat.MaximumEnergyShieldPlusPct, Stat.PhysicalDamageReductionRatingPlusPct, 2);
@@ -454,6 +454,11 @@ public static class RadiusJewelCatalogue
         return result;
     }
 
+    /// <summary>The life -> mana move of the "doubled" flag stat. The retail rolls 1 (200% of the value); a value above 1 is
+    /// the percentage of their value the moved increases and reductions apply at.</summary>
+    public static Move LifeToManaMove(int rolled) =>
+        new(Stat.MaximumLifePlusPct, Stat.MaximumManaPlusPct, rolled > 1 ? rolled : 200, 100);
+
     static void AddMove(List<Move> moves, uint from, uint to, int factor = 1)
     {
         moves.Add(new(from, to, factor));
@@ -539,7 +544,7 @@ public static class RadiusJewelCatalogue
             foreach (var move in conversion.Moves)
                 if (move.From == key)
                 {
-                    moved[move.To] = moved.GetValueOrDefault(move.To) + value * move.Factor;
+                    moved[move.To] = moved.GetValueOrDefault(move.To) + (int)((long)value * move.Factor / move.Divisor);
                     matched = true;
                 }
             if (!matched) result.Add((key, value));
