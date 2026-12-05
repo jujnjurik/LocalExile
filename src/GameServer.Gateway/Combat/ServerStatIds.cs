@@ -20,8 +20,11 @@ public static class ServerStatIds
     public const string RadiusLifeToManaPercentOverrideName = "radius_life_to_mana_percent_override";
     public static uint RadiusLifeToManaPercentOverride => Id(ref _radiusLifeToManaPercent, RadiusLifeToManaPercentOverrideName);
 
+    /// <summary>Additional quality of socketed support gems from server-side sources.</summary>
+    public static uint SupportGemQuality => Id(ref _supportGemQuality, "support_gem_quality_+");
+
     sealed record Named(StatCatalog Catalog, uint Id);
-    static Named? _chillWhenHit, _areaCap, _poisonReflectionThreshold, _firePenetrationCap, _radiusLifeToManaPercent;
+    static Named? _chillWhenHit, _areaCap, _poisonReflectionThreshold, _firePenetrationCap, _radiusLifeToManaPercent, _supportGemQuality;
 
     static uint Id(ref Named? cache, string name)
     {

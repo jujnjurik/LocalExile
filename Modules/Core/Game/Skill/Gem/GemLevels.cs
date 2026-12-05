@@ -54,11 +54,12 @@ public static partial class Game
     // The attribute gem-level stat for a SkillGems GemColour (Active gems only: support gems have their own).
     static uint? AttributeStat(int colour) => SkillGemLevel.AttributeStat(colour);
 
-    // Global skill gem quality applies to active gems with the relevant native gem tag.
+    // Native skill gem quality applies to active gems; separate server sources can raise support gems.
     public static int GemQualityBonus(Player player, GameServer.Core.Protocol.Instance.Item gem)
     {
         var items = ItemsFor(player);
-        if (items.ByHash(gem.TypeHash) is not { } type || items.Gem(type) is not { IsSupport: false, Variants.Count: > 0 } info) return 0;
+        if (items.ByHash(gem.TypeHash) is not { } type || items.Gem(type) is not { Variants.Count: > 0 } info) return 0;
+        if (info.IsSupport) return RawGemStat(player, ServerStatIds.SupportGemQuality);
         int quality = RawGemStat(player, SkillGemLevel.AllSkillGemQuality);
         int variant = info.Variant(gem.GemVariant).Index;
         return !SkillsFor(player).FamilyStatRaises(Stat.LocalSocketedMinionGemLevelPlus, type.Row, variant) ? quality

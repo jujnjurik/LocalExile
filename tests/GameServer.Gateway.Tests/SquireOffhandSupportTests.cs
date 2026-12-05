@@ -8,6 +8,42 @@ namespace GameServer.Gateway.Tests;
 // supports the main hand's gems; the same gems in a shield without the mod do not.
 public sealed class SquireOffhandSupportTests
 {
+    [Fact]
+    public void Server_support_quality_also_reaches_the_squires_offhand_supports()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"squire-quality-{Guid.NewGuid():N}.db");
+        var previous = Program.GameLogicOrNull;
+        Saves.Open(path); Program.SetGameLogic(new GameServer.Modules.Game.GameLogic());
+        var player = PlayerOf($"SquireQuality{Guid.NewGuid():N}");
+        TestRequirements.Waive(player);
+        try
+        {
+            var items = Game.ItemsOf(player);
+            var sword = ItemCatalog.Create(Program.Items.Find("Metadata/Items/Weapons/OneHandWeapons/OneHandSwords/OneHandSword1")!);
+            items.Add(PlayerInventories.Weapon1, 0, 0, sword with { Sockets = [new(SocketColour.White, Gem("Cleave"))], Links = [1] });
+            var squire = Assert.IsType<Item>(Game.Uniques.Create("The Squire", new Random(17)));
+            items.Add(PlayerInventories.Offhand1, 0, 0, squire with
+            {
+                Sockets = [new(SocketColour.White, Gem("Melee Physical Damage Support"))], Links = [1],
+            });
+            ushort active = Game.GemSkillEffects(player).Single(source => source.Name == "Cleave").Id;
+            int bonus = 0;
+            using var source = GameEvents.PlayerStatSources.Add("Game", (owner, stats) =>
+            {
+                if (ReferenceEquals(owner, player)) stats[ServerStatIds.SupportGemQuality] = bonus;
+                return stats;
+            });
+            int quality = Assert.Single(Game.SupportedSkillAt(player, active, null).Supports).Gem.Quality;
+            bonus = 10;
+            Game.MarkPlayerStats(player, PlayerStatStep.Sources);
+            Assert.Equal(quality + 10, Assert.Single(Game.SupportedSkillAt(player, active, null).Supports).Gem.Quality);
+        }
+        finally
+        {
+            PlayerInventories.Forget(player.Character.Name!); Program.SetGameLogic(previous!); TestEnvironment.ReleaseSaves(path);
+        }
+    }
+
     static Player PlayerOf(string name)
     {
         var player = new Player(new(1, name, 1000, 1000, 100, 100, null, []), 1, 1)

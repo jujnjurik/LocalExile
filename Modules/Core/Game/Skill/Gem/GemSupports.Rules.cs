@@ -179,7 +179,7 @@ public static partial class Game
                     foreach (int effect in new[] { variant.Effect, variant.Effect2 }
                         .Where(e => e >= 0 && LeagueFor(player).Rules.AllowsGemEffect(SkillsFor(player).EffectId(e))))
                         candidates.Add(new(effect, EffectiveGemLevel(player, p.Gem, LocalBonus(p.Socket, p.Gem).Level),
-                            Quality(p.Socket, p.Gem), p.Socket));
+                            Quality(p.Socket, p.Gem) + GemQualityBonus(player, p.Gem), p.Socket));
                 else if (variant.Effect2 >= 0
                     && Supports.Of(variant.Effect2) is { Support: true, Id: SnipeSupportEffect or GeneralsCrySupportEffect
                         or "SupportBrandSupport" or "SupportIntuitiveLink" or BattlemagesCrySupport or AutomationSupport or AutoexertionSupport or SpellslingerSupport })
@@ -189,6 +189,7 @@ public static partial class Game
         candidates.AddRange(Supports.ItemCandidates(host, ItemsFor(player).Mods));
         AddBodyArmourAscendancySupports(player, host, candidates);
         candidates.AddRange(OffhandSupportsForMainHand(player, skillId, selected.Place.ItemId, equipment, places, requirements));
+        candidates.AddRange(AmuletSupportsForBody(player, selected.Place.ItemId, equipment, places, requirements));
         if (PearlSlotOf(selected.Place.Row) is int pearlSlot)
             candidates.AddRange(PearlSupports(player, skillId, pearlSlot, equipment, requirements?.Inactive ?? inactive));
         var supports = ResolveEquippedSupports(player, selected.Effect, ItemsFor(player).GemLevel(selected.Place.Gem),
@@ -331,6 +332,8 @@ public static partial class Game
         }
         var candidates = new List<GemSupports.Candidate>();
         AddBodyArmourAscendancySupports(player, host, candidates);
+        candidates.AddRange(AmuletSupportsForBody(player, grant.Host, equipment,
+            GemRequirementSnapshot.PlacesIn(equipment), requirements));
         // Supports socketed in the granting host apply without link groups; an item-granted active is not a gem link.
         foreach (var place in GemRequirementSnapshot.PlacesIn(equipment).Where(p => p.ItemId == grant.Host
             && GemRequirementsUnmetAt(player, p.Gem, requirements) is null))
@@ -339,7 +342,7 @@ public static partial class Game
                 var variant = gem.Variant(place.Gem.GemVariant);
                 foreach (int effect in new[] { variant.Effect, variant.Effect2 }.Where(e => e >= 0))
                     candidates.Add(new(effect, EffectiveGemLevel(player, place.Gem, LocalBonus(place.Socket, place.Gem).Level),
-                        Quality(place.Socket, place.Gem), place.Socket));
+                        Quality(place.Socket, place.Gem) + GemQualityBonus(player, place.Gem), place.Socket));
             }
         var itemSupports = Supports.ItemCandidates(host, ItemsFor(player).Mods);
         var skills = SkillsFor(player);
@@ -458,6 +461,7 @@ public static partial class Game
     // OffhandSocketBase so they never collide with the main hand's own sockets.
     public const uint OffhandSupportsMainHandStat = Stat.SupportGemsSocketedInOffHandAlsoSupportMainHandSkills;
     public const int OffhandSocketBase = 100;
+    public const int AmuletSocketBase = 300;
     static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, ushort), string> OffhandSupportLog = new();
 
     static List<GemSupports.Candidate> OffhandSupportsForMainHand(Player player, ushort skillId, uint selectedItem,
@@ -475,7 +479,7 @@ public static partial class Game
             if (ItemsFor(player).ByHash(p.Gem.TypeHash) is { } type && ItemsFor(player).Gem(type) is { IsSupport: true } gem)
             {
                 var bonus = SocketedGemBonuses.For(offhand.Item, p.Socket, p.Gem, ItemsFor(player), SkillsFor(player), local, player.Pools.Level);
-                int quality = p.Gem.Quality + bonus.Quality
+                int quality = p.Gem.Quality + bonus.Quality + GemQualityBonus(player, p.Gem)
                     + (gem.Colour is >= 1 and <= 3 && (int)offhand.Item.Sockets[p.Socket].Colour == gem.Colour ? 10 : 0);
                 var variant = gem.Variant(p.Gem.GemVariant);
                 foreach (int effect in new[] { variant.Effect, variant.Effect2 }.Where(e => e >= 0))
@@ -487,6 +491,31 @@ public static partial class Game
             OffhandSupportLog[(CharacterName(player), skillId)] = summary;
             Console.WriteLine($"[gateway] {CharacterName(player)}: off-hand {offhand.Id} supports main-hand skill {skillId}: {(summary.Length > 0 ? summary : "none")}");
         }
+        return result;
+    }
+
+    // Amulet socket supports can apply to skills in body armour, independently of link groups.
+    static List<GemSupports.Candidate> AmuletSupportsForBody(Player player, uint selectedItem,
+        IReadOnlyList<(byte Row, InventoryItem Item)> equipment, IReadOnlyList<(byte Row, uint ItemId, int Socket, Item Gem)> places,
+        GemRequirementSnapshot? requirements)
+    {
+        var result = new List<GemSupports.Candidate>();
+        if (equipment.FirstOrDefault(e => e.Row == PlayerInventories.BodyArmour).Item?.Id != selectedItem
+            || equipment.FirstOrDefault(e => e.Row == PlayerInventories.Amulet).Item is not { } amulet
+            || !HasModStat(player, amulet.Item, Stat.SupportGemsSocketedInAmuletAlsoSupportBodySkills)
+            || (requirements is not null ? requirements.Inactive.Contains(amulet.Id) : IsInactive(player, amulet.Id)))
+            return result;
+        var local = ItemModStats.Local(amulet.Item, ItemsFor(player).Mods);
+        foreach (var p in places.Where(p => p.ItemId == amulet.Id && GemRequirementsUnmetAt(player, p.Gem, requirements) is null))
+            if (ItemsFor(player).ByHash(p.Gem.TypeHash) is { } type && ItemsFor(player).Gem(type) is { IsSupport: true } gem)
+            {
+                var bonus = SocketedGemBonuses.For(amulet.Item, p.Socket, p.Gem, ItemsFor(player), SkillsFor(player), local, player.Pools.Level);
+                int quality = p.Gem.Quality + bonus.Quality + GemQualityBonus(player, p.Gem)
+                    + (gem.Colour is >= 1 and <= 3 && (int)amulet.Item.Sockets[p.Socket].Colour == gem.Colour ? 10 : 0);
+                var variant = gem.Variant(p.Gem.GemVariant);
+                foreach (int effect in new[] { variant.Effect, variant.Effect2 }.Where(e => e >= 0))
+                    result.Add(new(effect, EffectiveGemLevel(player, p.Gem, bonus.Level), quality, AmuletSocketBase + p.Socket));
+            }
         return result;
     }
 
@@ -554,8 +583,15 @@ public static partial class Game
     {
         uint host = parent.WornGrant?.Host ?? parent.Host;
         int socket = support.Gem.Socket;
-        if (socket >= PearlSocketBase) return null;
-        if (socket >= OffhandSocketBase)
+        if (socket >= AmuletSocketBase)
+        {
+            var amulet = ItemsOf(player).EquipmentSnapshot().FirstOrDefault(item => item.Row == PlayerInventories.Amulet).Item;
+            if (amulet is null) return null;
+            host = amulet.Id;
+            socket -= AmuletSocketBase;
+        }
+        else if (socket >= PearlSocketBase) return null;
+        else if (socket >= OffhandSocketBase)
         {
             var offhand = ItemsOf(player).EquipmentSnapshot().FirstOrDefault(item => item.Row == PlayerInventories.Offhand1).Item;
             if (offhand is null) return null;
