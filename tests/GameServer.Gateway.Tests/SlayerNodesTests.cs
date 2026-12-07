@@ -4,6 +4,51 @@ namespace GameServer.Gateway.Tests;
 
 public sealed class SlayerNodesTests
 {
+    [Fact]
+    public void Passive_node_value_overrides_follow_allocation_and_leave_the_stock_tree_unchanged()
+    {
+        using var fixture = new MinionUtilityTests.Fixture();
+        var player = fixture.Player;
+        var stock = global::Program.Passives;
+        var original = Assert.IsType<PassiveTree.Node>(stock.Find(62817));
+        Assert.Equal("AscendancySlayer9", original.Id);
+        Assert.Equal(new[] { 20, 10, 1 }, original.Stats.Select(s => s.Value));
+        var replacements = new Dictionary<uint, int> { [original.Stats[0].Key] = 35, [original.Stats[1].Key] = 15 };
+        var overrides = new Dictionary<ushort, IReadOnlyDictionary<uint, int>> { [62817] = replacements };
+        var modified = new PassiveTree(statOverrides: overrides);
+        replacements[original.Stats[0].Key] = 99; // A tree retains its construction-time snapshot.
+        var node = Assert.IsType<PassiveTree.Node>(modified.Find(62817));
+        Assert.Equal(new[] { 35, 15, 1 }, node.Stats.Select(s => s.Value));
+        Assert.Equal(original.Stats.Select(s => s.Key), node.Stats.Select(s => s.Key));
+        Assert.Same(node, modified.FindById(original.Id));
+        Assert.Equal(new[] { 20, 10, 1 }, original.Stats.Select(s => s.Value));
+        try
+        {
+            global::Program.Passives = modified;
+            player.Character.Passives.Add(62817);
+            Game.MarkPlayerStats(player, PlayerStatStep.Sources);
+            Game.StepPlayerStats(player);
+            var stats = Game.PlayerStatValues(player).ToDictionary(s => s.Key, s => s.Value);
+            Assert.Equal(35, stats.GetValueOrDefault(Slayer.MoreVsUnique));
+            Assert.Equal(15, stats.GetValueOrDefault(Slayer.MoreIfKilledRecently));
+            Assert.Equal(1, stats.GetValueOrDefault(original.Stats[2].Key));
+            int Get(uint key) => stats.GetValueOrDefault(key);
+            Assert.Equal(1.35, Slayer.DamageMore(Get, true), 9);
+            stats[Slayer.HaveKilledRecently] = 1;
+            Assert.Equal(1.15, Slayer.DamageMore(Get, false), 9);
+            Assert.Equal(1.5525, Slayer.DamageMore(Get, true), 9);
+            stats[Slayer.HaveKilledRecently] = 0;
+            Assert.Equal(1, Slayer.DamageMore(Get, false), 9);
+            player.Character.Passives.Remove(62817);
+            Game.MarkPlayerStats(player, PlayerStatStep.Sources);
+            Game.StepPlayerStats(player);
+            var removed = Game.PlayerStatValues(player);
+            Assert.Equal(0, removed.GetValueOrDefault(Slayer.MoreVsUnique));
+            Assert.Equal(0, removed.GetValueOrDefault(Slayer.MoreIfKilledRecently));
+        }
+        finally { global::Program.Passives = stock; }
+    }
+
     static Func<uint, int> With(params (uint Name, int Value)[] stats)
     {
         var values = stats.ToDictionary(s => s.Name, s => s.Value);

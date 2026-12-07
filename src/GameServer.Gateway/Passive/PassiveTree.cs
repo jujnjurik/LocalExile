@@ -14,14 +14,16 @@ using GameServer.Core;
 /// </summary>
 public sealed class PassiveTree
 {
-    readonly string folder;
-    readonly bool hardMode;
-
-    public PassiveTree(string folder = "data", bool hardMode = false)
+    /// <param name="statOverrides">Existing stat values to replace, keyed by graph id and stat key. The caller selects the data set.</param>
+    public PassiveTree(string folder = "data", bool hardMode = false,
+        IReadOnlyDictionary<ushort, IReadOnlyDictionary<uint, int>>? statOverrides = null)
     {
-        this.folder = folder;
-        this.hardMode = hardMode;
         _nodes = LoadNodes(folder, hardMode);
+        if (statOverrides is not null)
+            foreach (var (graphId, replacements) in statOverrides)
+                if (_nodes.TryGetValue(graphId, out var node))
+                    _nodes[graphId] = node with { Stats = node.Stats.Select(stat =>
+                        (stat.Key, replacements.TryGetValue(stat.Key, out int value) ? value : stat.Value)).ToArray() };
         _rows = LoadRows(folder);
         _nodesById = LoadNodesById();
         _effects = LoadEffects(folder);
@@ -46,7 +48,7 @@ public sealed class PassiveTree
     private readonly Dictionary<string, Node> _nodesById;
 
     Dictionary<string, Node> LoadNodesById() =>
-        LoadNodes(folder, hardMode).Values.GroupBy(n => n.Id, StringComparer.Ordinal)
+        _nodes.Values.GroupBy(n => n.Id, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
     private readonly Dictionary<int, MasteryEffect> _effects;
     private readonly Dictionary<int, List<MasteryEffect>> _groups;
