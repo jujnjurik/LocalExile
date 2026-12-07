@@ -17,6 +17,42 @@ public sealed class StatEngineL2MetaUniquesTests
     }
 
     [Fact]
+    public void Outgoing_damage_more_sources_multiply_for_hits_and_skill_dot()
+    {
+        using var fixture = new TriggeredSummonTests.Fixture();
+        var player = fixture.Player;
+        var stats = new Dictionary<uint, int>();
+        void Check(double expected)
+        {
+            var conv = DamageStats.Conversion(stats, Program.Stats, attack: true);
+            var hit = PlayerHitDamage.Resolve(DamagePacket.Of(DamageType.Physical, 100, 100),
+                stats.GetValueOrDefault, conv, spell: false);
+            Assert.Equal(100 * expected, hit[DamageType.Physical].Min, 6);
+            Assert.Equal(expected, DamageStats.SkillDotMore(DamageType.Fire, stats.GetValueOrDefault), 6);
+        }
+        stats = GameEvents.WithPlayerStatSources(player, stats);
+        Check(1);
+        using var first = GameEvents.OutgoingDamageMorePct.Add("Game", p => ReferenceEquals(p, player) ? -35 : 0);
+        stats = GameEvents.WithPlayerStatSources(player, stats);
+        Check(.65);
+        stats = GameEvents.WithPlayerStatSources(player, stats);
+        Check(.65);
+        stats[Stat.UniqueQuillRainDamagePlusPctFinal] = -30;
+        Check(.455);
+        using (GameEvents.OutgoingDamageMorePct.Add("Game", p => ReferenceEquals(p, player) ? 20 : 0))
+        {
+            stats = GameEvents.WithPlayerStatSources(player, stats);
+            Check(.546);
+        }
+        stats = GameEvents.WithPlayerStatSources(player, stats);
+        Check(.455);
+        first.Dispose();
+        stats.Remove(Stat.UniqueQuillRainDamagePlusPctFinal);
+        stats = GameEvents.WithPlayerStatSources(player, stats);
+        Check(1);
+    }
+
+    [Fact]
     public void Offence_and_hit_policy_meta_uniques_resolve_conversion_bounds_and_resistances()
     {
         // 1. Original Sin (convert_all_elemental_damage_to_chaos) & Glimpse of Chaos (zero_chaos_resistance).

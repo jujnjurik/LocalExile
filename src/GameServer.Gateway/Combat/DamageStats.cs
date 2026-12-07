@@ -25,8 +25,15 @@ public static class DamageStats
         get(Stat.UniqueQuillRainDamagePlusPctFinal) is var quillRainMore and not 0
             ? Math.Max(0, 1 + quillRainMore / 100d) : 1;
 
+    /// <summary>Server-only combined outgoing damage factor, stored as a permyriad delta.</summary>
+    public const string GlobalOutgoingMoreDelta = "global_outgoing_damage_more_permyriad_delta";
+
+    public static double GlobalOutgoingMore(Func<uint, int> get) =>
+        QuillRainMore(get) * (Program.Stats?.RegisteredServerId(GlobalOutgoingMoreDelta) is uint id
+            ? Math.Max(0, 1 + get(id) / 10000d) : 1);
+
     public static double SkillDotMore(DamageType type, Func<uint, int> get) =>
-        EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * QuillRainMore(get);
+        EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * GlobalOutgoingMore(get);
     public static double EssenceSkillDotMore(DamageType type, Func<uint, int> get) =>
         Math.Max(0, 1 + get(Stat.EssenceSupportDamageOverTimePlusPctFinal) / 100d)
         * ((DamageTypes.HistoryOf(type) & DamageTypeHistory.Elemental) != 0

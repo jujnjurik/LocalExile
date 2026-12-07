@@ -748,6 +748,8 @@ public static class GameEvents
     /// what it runs (the Pantheon's "pantheon").</summary>
     public static readonly GameEvent<Action<Player, System.Text.Json.Nodes.JsonObject>> StateBuilding = new();
     public static readonly GameEvent<Func<Player, Dictionary<uint, int>, Dictionary<uint, int>>> PlayerStatSources = new();
+    /// <summary>Independent signed outgoing damage percentages, multiplied once per applicable source.</summary>
+    public static readonly GameEvent<Func<Player, int>> OutgoingDamageMorePct = new();
     /// <summary>Resolve attributes before item qualification and pool construction. The first rule that
     /// returns a result for a candidate set supplies its attributes. A provider can select a rule for the
     /// connection's league. Keep the selection stable while the provider is registered; the answer is cached
@@ -994,6 +996,16 @@ public static class GameEvents
     public static Dictionary<uint, int> WithPlayerStatSources(Player player, Dictionary<uint, int> sources)
     {
         foreach (var run in PlayerStatSources.For(player)) sources = run(player, sources);
+        double factor = 1;
+        foreach (var run in OutgoingDamageMorePct.For(player))
+            factor *= Math.Max(0, 1 + run(player) / 100d);
+        // Replace the previous derived value even if this map has already been processed.
+        int delta = (int)Math.Clamp(Math.Round((factor - 1) * 10000), -10000, int.MaxValue);
+        if (delta == 0)
+        {
+            if (Program.Stats?.RegisteredServerId(DamageStats.GlobalOutgoingMoreDelta) is uint id) sources.Remove(id);
+        }
+        else sources[Stat.Of(DamageStats.GlobalOutgoingMoreDelta)] = delta;
         return sources;
     }
 
