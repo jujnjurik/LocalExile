@@ -19,7 +19,15 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GameServer.Gateway\GameServer.Gateway.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <LeagueCombatTests Condition="'$(LeagueCombatTests)' == '' and Exists('$(MSBuildProjectDirectory)/../../data/client.db')">true</LeagueCombatTests>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LeagueCombatTests)' == 'true'">
     <ProjectReference Include="..\..\Modules\Core\Game\Game.csproj" />
     <ProjectReference Include="..\..\Modules\Core\World\Shrines\Shrines.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LeagueCombatTests)' != 'true'">
+    <Compile Remove="LeagueCombat/**/*.cs" />
   </ItemGroup>
 </Project>

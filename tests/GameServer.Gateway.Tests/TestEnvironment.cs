@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace GameServer.Gateway.Tests;
 
-static class TestEnvironment
+static partial class TestEnvironment
 {
     // Production catalogs' paths are relative to the repository root. Set this once before lazy catalogs initialize, rather
     // than changing the process's working directory in a test.
@@ -12,10 +12,13 @@ static class TestEnvironment
         Directory.SetCurrentDirectory(Repository);
         RemoveEndedRuns();
         Directory.CreateDirectory(Run);
+        LoadCombatData();
         // A test that loads saves expects a save store; open the scratch one before any test and let ReleaseSaves
         // return to it.
         Saves.Open(ScratchSaves);
     }
+
+    static partial void LoadCombatData();
 
     internal static readonly string Repository = FindRepository();
 
