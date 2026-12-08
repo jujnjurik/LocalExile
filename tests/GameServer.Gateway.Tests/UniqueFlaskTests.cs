@@ -186,6 +186,24 @@ public class UniqueFlaskTests
         player.UtilityFlaskEffects.Start(new(1, 0, "test", new(0, 0, "test", [], 10, 1, 10), 1, null,
             UtilityFlasks.DuringEffectSources(flask, 1.5), 0, 10));
 
+        var arrowStats = new Dictionary<uint, int>
+        {
+            [Stat.ArrowCriticalStrikeChancePlusPctMaxAsDistanceTravelledIncreases] = 40,
+            [Stat.CriticalStrikeChancePlusPct] = 100,
+        };
+        var arrow = new ProjectileOffense(DamagePacket.Empty, false, 0, 1000, 0, "test arrow")
+        {
+            WeaponClass = "Bow",
+            ProjectileAttack = true,
+            DistanceCritical = Game.CaptureArrowDistanceCritical(player, 40, 100,
+                (increase, addedBase) => (int)((500 + addedBase) * (200 + increase) / 100)),
+        };
+        int OnHit(uint target, double distance) => Game.ProjectileContactCriticalChance(
+            player, player.Area.Monsters[target], target, distance, false, false, arrow, arrowStats, 1);
+        Assert.Equal(1000, OnHit(8, 35));
+        Assert.Equal(1200, OnHit(8, 70));
+        Assert.Equal(2160, OnHit(7, 70));
+
         var captured = Game.AttackCriticalChanceVsGround(player, attackStats, release: true);
         Assert.Equal(1840, Game.CriticalChanceOn(player, 7, 1000, 1500, captured)); // 8% base, 130% increased
         Assert.Equal(1000, Game.CriticalChanceOn(player, 8, 1000, 1500, captured));

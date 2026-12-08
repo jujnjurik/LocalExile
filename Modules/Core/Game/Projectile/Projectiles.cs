@@ -1302,21 +1302,8 @@ public static partial class Game
             if (exertedAttack)
                 rolled = WithExertedAttackDamage(rolled, shot.SkillStats, shot.IntimidatingCryExerted, shot.OtherWarcryExertions,
                     shot.RallyingDamage, player, ambush: shot.CriticalRoll?.AmbushExerted == true);
-            bool secondForm = contact.Projectile.Form > 0;
-            var formCrit = secondForm ? shot.SecondFormOptions : null;
-            int chance;
-            if (secondForm && shot.SecondFormCriticalChance is int second)
-                chance = CriticalChanceOn(Player, contact.Target.Id, second, formCrit?.VsBlinded, formCrit?.VsGround, applyTargetStateFactors: false);
-            else if (shot.DistanceCritical is { } distanceCritical && contact.Projectile.Distance > 35
-                && (!contact.IsArea || shot.ProjectileAttack == true))
-                chance = distanceCritical.On(Player, contact.Target.Id, contact.Projectile.Distance);
-            else
-                chance = CriticalChanceOn(Player, contact.Target.Id, shot.CriticalChance, shot.VsBlindedCriticalChance,
-                    shot.VsGroundCriticalChance, applyTargetStateFactors: false);
-            chance = TargetStateCriticalChance(Player, target, chance, player, shot.SkillStats, shot.Spell, includeFullLifeIncrease: true,
-                at: at, targetId: contact.Target.Id, melee: false,
-                extraIncreased: MasteryMechanics.ArrowDistanceCriticalIncrease(
-                    contact.Projectile.Distance, player, shot.SkillStats, shot.Spell, !shot.Spell && shot.WeaponClass == "Bow"));
+            int chance = ProjectileContactCriticalChance(Player, target, contact.Target.Id, contact.Projectile.Distance,
+                contact.IsArea, contact.Projectile.Form > 0, shot, player, at);
             if (player.GetValueOrDefault(Stat.PiercingProjectilesCriticalStrikeChancePlusPct) is int pierceCrit and not 0
                 && !contact.Projectile.Profile.CannotPierce && !contact.Projectile.Profile.StopOnEnemy
                 // Only a target this contact pierces: an earlier pierce does not make the next target a pierced one.
