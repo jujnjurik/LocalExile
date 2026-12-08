@@ -29,7 +29,7 @@ public static partial class Game
         if (secondForm && shot.SecondFormCriticalChance is int second)
             chance = CriticalChanceOn(shooter, targetId, second, shot.SecondFormOptions?.VsBlinded,
                 shot.SecondFormOptions?.VsGround, applyTargetStateFactors: false);
-        else if (shot.DistanceCritical is { } distanceCritical && (!isArea || shot.ProjectileAttack == true))
+        else if (shot.DistanceCritical is { } distanceCritical && distance > 35 && (!isArea || shot.ProjectileAttack == true))
         {
             chance = distanceCritical.On(shooter, targetId, distance);
             usedDistanceSnapshot = true;

@@ -200,7 +200,10 @@ public class UniqueFlaskTests
         };
         int OnHit(uint target, double distance) => Game.ProjectileContactCriticalChance(
             player, player.Area.Monsters[target], target, distance, false, false, arrow, arrowStats, 1);
-        Assert.Equal(1000, OnHit(8, 35));
+        // A short hit keeps the ordinary shot's captured crit (which can include Master Distiller).
+        var shortRangeArrow = arrow with { CriticalChance = 1400 };
+        Assert.Equal(1400, Game.ProjectileContactCriticalChance(
+            player, player.Area.Monsters[8], 8, 5, false, false, shortRangeArrow, arrowStats, 1));
         Assert.Equal(1200, OnHit(8, 70));
         Assert.Equal(2160, OnHit(7, 70));
 
