@@ -204,6 +204,16 @@ public class UniqueFlaskTests
         Assert.Equal(1200, OnHit(8, 70));
         Assert.Equal(2160, OnHit(7, 70));
 
+        arrowStats.Remove(Stat.CriticalStrikeChancePlusPct);
+        var plainArrow = arrow with
+        {
+            CriticalChance = 500,
+            DistanceCritical = Game.CaptureArrowDistanceCritical(player, 40, 100,
+                (increase, addedBase) => (int)((500 + addedBase) * (100 + increase) / 100)),
+        };
+        Assert.Equal(700, Game.ProjectileContactCriticalChance(
+            player, player.Area.Monsters[8], 8, 70, false, false, plainArrow, arrowStats, 1));
+
         var captured = Game.AttackCriticalChanceVsGround(player, attackStats, release: true);
         Assert.Equal(1840, Game.CriticalChanceOn(player, 7, 1000, 1500, captured)); // 8% base, 130% increased
         Assert.Equal(1000, Game.CriticalChanceOn(player, 8, 1000, 1500, captured));
