@@ -10,7 +10,7 @@ public class DerivedStatsRevisionTests
     [Fact]
     public async Task Subscribing_and_unsubscribing_derived_stats_recomputes_the_player()
     {
-        using var f = new MinionUtilityTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         player.Connection.LockstepClient = false;
         await player.Frames.Join("test", f.Stream, f.Ciphers, player);

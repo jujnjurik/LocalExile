@@ -65,7 +65,7 @@ public class StrengthDamagePerTenTests
     [Fact]
     public void A_stat_source_reaches_the_pool_Iron_Will_and_Iron_Grip_through_the_same_player_stats()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         int Pool() => Game.BuildPoolsFor(player, 100).MeleePhysicalDamagePct;
         var stats = new Dictionary<uint, int>();

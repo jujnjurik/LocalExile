@@ -64,9 +64,7 @@ public sealed class BuffEffectOnSelfTests
     public void Arcane_surge_and_a_utility_flask_scale_their_numbers()
     {
         var player = new Player(new(1, "buff-effect-surge", 300, 300, 100, 100, null, []), 1, 1) { PlayerLife = 100 };
-        player.SupportGems.ArcaneSurgeUntil = Game.AreaTime(player) + 100;
-        player.SupportGems.ArcaneSurgeCastSpeedPct = Game.ArcaneSurgeCastSpeed;
-        player.SupportGems.ArcaneSurgeManaRegenPct = Game.ArcaneSurgeManaRegen;
+        Game.GainArcaneSurgeLocked(player, Game.AreaTime(player), 100_000, Game.ArcaneSurgeCastSpeed, Game.ArcaneSurgeManaRegen);
         var stats = Game.WithSupportGemBuffs(player, new Dictionary<uint, int> { [Stat.BuffEffectOnSelfPlusPct] = 50 });
         Assert.Equal(30, stats[Stat.ArcaneSurgeCastSpeedPlusPct]);   // 20% at +50%
         Assert.Equal(45, stats[Stat.ManaRegenerationRatePlusPct]);    // 30% at +50%

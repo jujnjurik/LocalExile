@@ -7,7 +7,7 @@ public class FortificationMaximumHookTests
     [Fact]
     public void A_sources_subscriber_adds_to_the_fortification_maximum()
     {
-        using var fixture = new TriggeredSummonTests.Fixture();
+        using var fixture = new GatewayCombatFixture();
         var player = fixture.Player;
         player.Clock.Stop();
         int Maximum() => Game.CharacterStatSources(player).Stats.GetValueOrDefault(FortificationSession.Maximum);
