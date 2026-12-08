@@ -1302,8 +1302,10 @@ public static partial class Game
             if (exertedAttack)
                 rolled = WithExertedAttackDamage(rolled, shot.SkillStats, shot.IntimidatingCryExerted, shot.OtherWarcryExertions,
                     shot.RallyingDamage, player, ambush: shot.CriticalRoll?.AmbushExerted == true);
+            bool secondForm = contact.Projectile.Form > 0;
+            var formCrit = secondForm ? shot.SecondFormOptions : null;
             int chance = ProjectileContactCriticalChance(Player, target, contact.Target.Id, contact.Projectile.Distance,
-                contact.IsArea, contact.Projectile.Form > 0, shot, player, at);
+                contact.IsArea, secondForm, shot, player, at);
             if (player.GetValueOrDefault(Stat.PiercingProjectilesCriticalStrikeChancePlusPct) is int pierceCrit and not 0
                 && !contact.Projectile.Profile.CannotPierce && !contact.Projectile.Profile.StopOnEnemy
                 // Only a target this contact pierces: an earlier pierce does not make the next target a pierced one.
