@@ -55,9 +55,12 @@ public sealed class BuffTimePassedKindsTests
     public void Arcane_surge_lasts_its_time_at_the_rate()
     {
         var player = new Player(new(1, "buff-time-surge", 300, 300, 100, 100, null, []), 1, 1) { PlayerLife = 100 };
-        Game.GainArcaneSurgeLocked(player, 10, 4000, 20, 30, key => key == Stat.BuffTimePassedPlusPct ? Doubled : 0);
+        player.SupportGems.SetArcaneSurgeExpiryRate(10,
+            RecipientEffectTime.Rate(13, key => key == Stat.BuffTimePassedPlusPct ? Doubled : 0));
+        Game.GainArcaneSurgeLocked(player, 10, 4000, 20, 30);
         Assert.Equal(12, player.SupportGems.ArcaneSurgeUntil);
-        Game.GainArcaneSurgeLocked(player, 20, 4000, 20, 30, _ => 0);
+        player.SupportGems.SetArcaneSurgeExpiryRate(20, RecipientEffectTime.Rate(13, _ => 0));
+        Game.GainArcaneSurgeLocked(player, 20, 4000, 20, 30);
         Assert.Equal(24, player.SupportGems.ArcaneSurgeUntil);
     }
 
@@ -67,6 +70,7 @@ public sealed class BuffTimePassedKindsTests
         using var f = new TriggeredSummonTests.Fixture();
         var player = f.Player;
         using var stat = Passes(player, Doubled);
+        _ = Game.CharacterStatSources(player);
         double now = Game.AreaTime(player);
 
         Game.GainArcaneSurgeLocked(player, now, 4000, 20, 30);
