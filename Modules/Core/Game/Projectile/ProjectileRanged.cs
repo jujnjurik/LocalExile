@@ -103,7 +103,7 @@ public static partial class Game
             int basis = AttackBaseCriticalStrike.OfMainHand(true, weapon.Critical, RawCritical);
             long increased = player.Pools.CriticalStrikeChancePct;
             distanceCritical = CaptureArrowDistanceCritical(player, arrowDistanceCrit, Get(VsBlindedCriticalStat),
-                extra => AttackBaseCriticalStrike.ChanceOfBase(basis, increased + extra, RawCritical));
+                (extra, addedBase) => AttackBaseCriticalStrike.ChanceOfBase(ActorScale.Saturate((long)basis + addedBase), increased + extra, RawCritical));
         }
         long additionalBlindedIncreased = PlayerHitDamage.VsBlindedDamageStat is var blindedDamageKey
             ? character.GetValueOrDefault(blindedDamageKey) : 0;

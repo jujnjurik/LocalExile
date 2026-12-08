@@ -330,7 +330,7 @@ public static partial class Game
         IEnumerable<ushort>? nodes = null, int? level = null)
     {
         var (sources, attributes, _) = ResolveCharacterStatSources(player, nodes, level);
-        return (sources, attributes, resolution);
+        return (sources, attributes);
     }
 
     static (Dictionary<uint, int> Stats, AttributeModifiers Attributes, AttributeResolution? Resolution)

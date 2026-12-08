@@ -31,6 +31,11 @@ public class UniqueFlaskTests
         player.UtilityFlaskEffects.Start(new(1, 0, "test", new(0, 0, "test", [], 10, 1, 10), 1, null,
             UtilityFlasks.DuringEffectSources(flask, 1.5), 0, 10));
 
+        var arrow = Game.CaptureArrowDistanceCritical(player, 40, 100,
+            (increase, addedBase) => (int)((500 + addedBase) * (200 + increase) / 100));
+        Assert.Equal(2160, arrow.On(player, 7, 70));
+        Assert.Equal(1200, arrow.On(player, 8, 70));
+
         var captured = Game.AttackCriticalChanceVsGround(player, attackStats, release: true);
         Assert.Equal(1840, Game.CriticalChanceOn(player, 7, 1000, 1500, captured)); // 8% base, 130% increased
         Assert.Equal(1000, Game.CriticalChanceOn(player, 8, 1000, 1500, captured));

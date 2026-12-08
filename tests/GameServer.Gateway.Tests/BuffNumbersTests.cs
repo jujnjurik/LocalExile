@@ -19,7 +19,7 @@ public sealed class BuffNumbersTests
     sealed class GuardClock : IPlayerUpdateSchedule, IDisposable
     {
         readonly PlayerUpdatesState? previous = Game.AreaUpdateContext.Value;
-        public GuardClock(MinionUtilityTests.Fixture fixture) => Game.AreaUpdateContext.Value = new(fixture.Lifetime, this);
+        public GuardClock(GatewayCombatFixture fixture) => Game.AreaUpdateContext.Value = new(fixture.Lifetime, this);
         public double Now(Player player) => 1;
         public Task Wait(int milliseconds, CancellationToken stopping) => Task.CompletedTask;
         public void Dispose() => Game.AreaUpdateContext.Value = previous;
@@ -30,7 +30,7 @@ public sealed class BuffNumbersTests
     {
         int ChargesGained(int effect)
         {
-            using var f = new TriggeredSummonTests.Fixture();
+            using var f = new GatewayCombatFixture();
             using var stat = Stats(f.Player, (Stat.GainAlchemistsGeniusOnFlaskUsePct, 100));
             // The genius is added before the player stat sources, so the increase comes from an item, as Stasis Prison has it.
             if (effect != 0)
@@ -51,7 +51,7 @@ public sealed class BuffNumbersTests
     [Fact]
     public void Lifetaps_flask_recovery_takes_the_increase_while_it_runs_only()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         Assert.Equal(0, Lifetap.FlaskRecovery(player, _ => 100));
         player.Lifetap.Until = player.Frames.Now(player) + 10;
@@ -65,7 +65,7 @@ public sealed class BuffNumbersTests
     {
         async Task<int> Armour(int effect)
         {
-            using var f = new MinionUtilityTests.Fixture();
+            using var f = new GatewayCombatFixture();
             using var clock = new GuardClock(f);
             using var stat = Stats(f.Player, (Stat.BuffEffectOnSelfPlusPct, effect));
             f.Equip(("Molten Shell", 1));
@@ -84,7 +84,7 @@ public sealed class BuffNumbersTests
     {
         async Task<double> Length(int percent)
         {
-            using var f = new MinionUtilityTests.Fixture();
+            using var f = new GatewayCombatFixture();
             using var clock = new GuardClock(f);
             using var stat = Stats(f.Player, (Stat.BuffTimePassedPlusPct, percent));
             f.Equip(("Immortal Call", 1));

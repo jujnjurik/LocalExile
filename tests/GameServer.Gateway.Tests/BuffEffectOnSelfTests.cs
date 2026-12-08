@@ -90,7 +90,7 @@ public sealed class BuffEffectOnSelfTests
     {
         async Task<(int Movement, int AttackSpeed, int Leech, int CryMovement)> Run(int percent)
         {
-            using var f = new TriggeredSummonTests.Fixture();
+            using var f = new GatewayCombatFixture();
             var player = f.Player;
             using var stat = Stats(player, (Stat.BuffEffectOnSelfPlusPct, percent));
             Game.ItemsOf(player).Add(PlayerInventories.Boots, 0, 0, ItemCatalog.Create(Program.Items.Find("Iron Greaves")!) with

@@ -53,7 +53,7 @@ public sealed class BuffEffectOnSelfKindsTests
     [Fact]
     public void Fortification_takes_less_damage_by_its_effect()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var stats = new Dictionary<uint, int>
         {
             [Program.Stats.Key("you_have_your_maximum_fortification")!.Value] = 1,
@@ -82,7 +82,7 @@ public sealed class BuffEffectOnSelfKindsTests
     [Fact]
     public void Adrenaline_takes_the_increase_in_every_number()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         double now = Game.AreaTime(player);
         const uint source = Stat.GainAdrenalineForXSecondsOnKill;
@@ -99,7 +99,7 @@ public sealed class BuffEffectOnSelfKindsTests
     [Fact]
     public void Chaotic_might_adds_more_physical_as_chaos_with_the_increase()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         int Chaos(int percent)
         {
@@ -114,7 +114,7 @@ public sealed class BuffEffectOnSelfKindsTests
     [Fact]
     public void Combat_rush_speed_takes_the_increase()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         IReadOnlyDictionary<uint, int> Slashing() => new Dictionary<uint, int>
         {
@@ -135,7 +135,7 @@ public sealed class BuffEffectOnSelfKindsTests
     {
         int Armour(int percent)
         {
-            using var f = new TriggeredSummonTests.Fixture();
+            using var f = new GatewayCombatFixture();
             var player = f.Player;
             using var stat = Stats(player, (Stat.BuffEffectOnSelfPlusPct, percent));
             int effect = Program.Items.FindGem("Seismic Cry")!.Value.Variant.Effect;
@@ -160,7 +160,7 @@ public sealed class BuffEffectOnSelfKindsTests
     [Fact]
     public async Task Phase_run_and_blood_rage_follow_the_effect_the_recipient_has_while_they_run()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         Game.ItemsOf(player).Add(PlayerInventories.Boots, 0, 0, ItemCatalog.Create(Program.Items.Find("Iron Greaves")!) with
             { Sockets = [new(SocketColour.White, Gem("Phase Run"))], Links = [1] });

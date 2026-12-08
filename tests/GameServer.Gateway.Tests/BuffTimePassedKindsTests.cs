@@ -64,7 +64,7 @@ public sealed class BuffTimePassedKindsTests
     [Fact]
     public void The_player_stat_reaches_phasing_arcane_surge_adrenaline_and_lifetap()
     {
-        using var f = new TriggeredSummonTests.Fixture();
+        using var f = new GatewayCombatFixture();
         var player = f.Player;
         using var stat = Passes(player, Doubled);
         double now = Game.AreaTime(player);
@@ -89,7 +89,7 @@ public sealed class BuffTimePassedKindsTests
     {
         async Task<(double Phase, double PhaseDamage, double Rage, double RageUntilAfterKill)> Run(int percent)
         {
-            using var f = new TriggeredSummonTests.Fixture();
+            using var f = new GatewayCombatFixture();
             var player = f.Player;
             using var stat = Passes(player, percent);
             var phase = Equip(player, "Phase Run", "PhaseRun");
@@ -117,7 +117,7 @@ public sealed class BuffTimePassedKindsTests
     {
         double Cry(int percent)
         {
-            using var f = new TriggeredSummonTests.Fixture();
+            using var f = new GatewayCombatFixture();
             var player = f.Player;
             int effect = Program.Items.FindGem("Intimidating Cry")!.Value.Variant.Effect;
             var own = Program.Skills.EffectStats(effect, 1, 0).ToDictionary(stat => stat.Item1, stat => stat.Item2);
@@ -140,7 +140,7 @@ public sealed class BuffTimePassedKindsTests
     {
         double Seconds(int percent)
         {
-            using var f = new TriggeredSummonTests.Fixture();
+            using var f = new GatewayCombatFixture();
             var player = f.Player;
             using var stat = Passes(player, percent);
             int effect = Program.Items.FindGem("Seismic Cry")!.Value.Variant.Effect;
@@ -162,7 +162,7 @@ public sealed class BuffTimePassedKindsTests
     {
         double Lasts(int percent)
         {
-            using var f = new TriggeredSummonTests.Fixture();
+            using var f = new GatewayCombatFixture();
             var player = f.Player;
             Assert.True(Game.GrantWitheringStepElusiveLocked(player, new Dictionary<uint, int>(),
                 new Dictionary<uint, int> { [Stat.BuffTimePassedPlusPct] = percent }));
