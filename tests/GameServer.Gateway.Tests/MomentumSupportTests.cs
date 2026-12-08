@@ -160,7 +160,7 @@ public sealed class MomentumSupportTests
 
     sealed class Fixture : IDisposable, IPlayerUpdateSchedule
     {
-        readonly TriggeredSummonTests.Fixture fixture = new();
+        readonly GatewayCombatFixture fixture = new();
         readonly PlayerUpdatesState? previous = Game.AreaUpdateContext.Value;
         public Player Player => fixture.Player;
         public ushort Skill { get; }

@@ -14,7 +14,7 @@ public sealed class AlchemistsGeniusTests
     [Fact]
     public void The_buff_ends_by_the_buff_time_passed_rate()
     {
-        using var fixture = new TriggeredSummonTests.Fixture();
+        using var fixture = new GatewayCombatFixture();
         var player = fixture.Player;
         using var statSub = GameEvents.PlayerStatSources.Add("Game", (p, s) =>
             !ReferenceEquals(p, player) ? s
@@ -27,7 +27,7 @@ public sealed class AlchemistsGeniusTests
     [Fact]
     public async Task A_flask_use_grants_the_buff_which_raises_the_running_flask_until_its_deadline()
     {
-        using var fixture = new TriggeredSummonTests.Fixture();
+        using var fixture = new GatewayCombatFixture();
         var player = fixture.Player;
         var clock = new CastClock { At = 10 };
         var previous = Game.AreaUpdateContext.Value;
