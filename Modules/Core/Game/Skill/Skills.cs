@@ -1518,15 +1518,19 @@ public static partial class Game
         return (level, str, dex, intel);
     }
 
-    // The equipment and gem checks compare these values, also sent as virtual_*_for_requirements.
-    public static int RequirementAttribute(Player player, uint attribute, int value) => GameEvents.ResolveRequirementAttribute(player, attribute,
-        player.Pools.RequirementAttributes is { } requirements ? attribute switch
-        {
-            Stat.Strength => GameEvents.ResolveRequirementAttribute(player, attribute, requirements.Strength,
-            Stat.Dexterity => GameEvents.ResolveRequirementAttribute(player, attribute, requirements.Dexterity,
-            Stat.Intelligence => GameEvents.ResolveRequirementAttribute(player, attribute, requirements.Intelligence,
-            _ => GameEvents.ResolveRequirementAttribute(player, attribute, value,
-        } : value);
+    // Apply the gem requirement hook to the current resolved attributes.
+    public static int RequirementAttribute(Player player, uint attribute, int value)
+    {
+        if (player.Pools.RequirementAttributes is { } requirements)
+            value = attribute switch
+            {
+                Stat.Strength => requirements.Strength,
+                Stat.Dexterity => requirements.Dexterity,
+                Stat.Intelligence => requirements.Intelligence,
+                _ => value,
+            };
+        return GameEvents.ResolveRequirementAttribute(player, attribute, value);
+    }
 
     // Actor restrictions use the actual caster's current sources, never a skill overlay (which may replace a key).
     // CharacterPlayerStats does not build PlayerSkills or call GemDisabled, so this cannot recurse through admission.
