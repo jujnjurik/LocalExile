@@ -5,6 +5,31 @@ using GameServer.Core.World;
 
 public static partial class Game
 {
+    public enum IgniteOrigin { OwnHit, ProxyHit, Direct }
+    public readonly record struct IgniteAdjustment(double DamageFactor, int PhysicalConversionDelta);
+
+    /// <summary>Adjust one player's ignite before application. Copies carry the result, never a second modifier.
+    /// Direct means an already computed ignite without a hit. Minion ignites do not use player modifiers.</summary>
+    public static readonly GameEvent<Func<Player, SpawnedMonster, IgniteOrigin, IgniteAdjustment, IgniteAdjustment>>
+        IgniteApplication = new();
+
+    static IgniteAdjustment AdjustIgnite(Player player, SpawnedMonster target, IgniteOrigin origin)
+    {
+        var result = new IgniteAdjustment(1, 0);
+        foreach (var (owner, run) in IgniteApplication.Subscribers(player))
+            GameEventOwners.Guard(owner, nameof(IgniteApplication), () => result = run(player, target, origin, result));
+        return result;
+    }
+
+    // Keep ownership on the accepted instance. BuffSource can change on every hit even when another player's
+    // weaker, longer ignite is still active. Read the player's stat only after a successful roll.
+    static void RecordIgniteConversion(Player player, SpawnedMonster target, bool own, IgniteAdjustment adjustment)
+    {
+        int basis = PlayerStat(player, Stat.EnemiesIgnitedByYouHavePhysicalDamagePctConvertedToFire);
+        target.Ignites.SetLastPhysicalConversion(ActorScale.Saturate((long)basis + adjustment.PhysicalConversionDelta),
+            own ? player : null);
+    }
+
     static MonsterIgnites.Settings IgniteSettingsFrom(IEnumerable<(uint Stat, int Value)> rows, string hand, Func<uint, int> get,
         Player? player = null)
     {
@@ -69,12 +94,13 @@ public static partial class Game
     {
         if (m.Dead || m.Life == 0) return null;
         double freshRecovery = LifeOnFreshIgnite(player, m, now);
-        if (!m.Ignites.Add(now, ignite.DamagePerSecond, ignite.RemainingSeconds,
+        var adjustment = IgniteApplication.Any ? AdjustIgnite(player, m, IgniteOrigin.Direct) : new IgniteAdjustment(1, 0);
+        if (!m.Ignites.Add(now, ignite.DamagePerSecond * adjustment.DamageFactor, ignite.RemainingSeconds,
                 aggravated: false, spread: 0, damageTakenPct: UtilityFlaskStat(player, UtilityFlasks.IgnitedDuringEffectTakenStat),
                 malediction: UtilityFlaskStat(player, UtilityFlasks.IgnitedDuringEffectMaledictionStat) != 0
                     || PlayerStat(player, Stat.IgnitedEnemiesHaveMalediction) != 0)) return null;
         RecoverLifeOnIgniteLocked(player, freshRecovery, includeExisting: false);
-        m.Ignites.SetLastPhysicalConversion(PlayerStat(player, Stat.EnemiesIgnitedByYouHavePhysicalDamagePctConvertedToFire));
+        RecordIgniteConversion(player, m, true, adjustment);
         InflictedLocked(player, m, AilmentType.Ignite, now + ignite.RemainingSeconds);
         if (m.Hostile)
         {
@@ -299,7 +325,7 @@ public static partial class Game
         bool playerIgnite = true) =>
         IgniteOnHitLocked(player, id, target, settings, critical, now, attackGains, out _, playerIgnite);
 
-    static List<byte[]>? IgniteOnHitLocked(Player player, uint id, SpawnedMonster target,
+    internal static List<byte[]>? IgniteOnHitLocked(Player player, uint id, SpawnedMonster target,
         MonsterIgnites.Settings settings, bool critical, double now, AttackAilmentGains attackGains,
         out double igniteDps, bool playerIgnite = true, bool ownIgnite = true,
         IReadOnlyDictionary<uint, int>? playerStats = null, IReadOnlyDictionary<uint, int>? skillStats = null,
@@ -328,6 +354,10 @@ public static partial class Game
         bool maledictionIgnite = playerIgnite
             && (UtilityFlaskStat(player, UtilityFlasks.IgnitedDuringEffectMaledictionStat) != 0
                 || ((playerStats?.GetValueOrDefault(Stat.IgnitedEnemiesHaveMalediction) ?? 0) != 0));
+        var adjustment = playerIgnite && IgniteApplication.Any
+            ? AdjustIgnite(player, target, ownIgnite ? IgniteOrigin.OwnHit : IgniteOrigin.ProxyHit)
+            : new IgniteAdjustment(1, 0);
+        if (adjustment.DamageFactor != 1) settings = settings.ScaleDamage(adjustment.DamageFactor);
         if (!target.Ignites.TryApply(settings, critical, now, e[Stat.AvoidIgnitePct],
                 e[Stat.ImmuneToIgnite] != 0 || e[Stat.CannotBeIgnited] != 0, player.IgniteRandom,
                 flaskIgnitedTaken, out igniteDps,
@@ -335,7 +365,7 @@ public static partial class Game
         player.Area.ActiveIgniteMonsters.Add(id);
         player.Area.RecentlyIgnitedMonsters.Add(id);
         if (playerIgnite)
-            target.Ignites.SetLastPhysicalConversion(PlayerStat(player, Stat.EnemiesIgnitedByYouHavePhysicalDamagePctConvertedToFire));
+            RecordIgniteConversion(player, target, ownIgnite, adjustment);
         InflictedLocked(player, target, AilmentType.Ignite, now + settings.Seconds);
         ApplyIgniteFirePenaltyLocked(target, settings, now);
         if (playerIgnite && target.Hostile)
