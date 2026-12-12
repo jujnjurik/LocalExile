@@ -98,16 +98,20 @@ public sealed class AttackAddedInputTests : IDisposable
             var ordinary = Game.PoolsFor(player, 100);
             player.Pools = ordinary;
             int ordinaryRaw = Game.CharacterPlayerStats(player).GetValueOrDefault(Stat.CriticalStrikeChancePlusPct);
-            Set(Stat.IncreaseCritChanceByLowestOfStrOrInt, 1);
-            player.Pools = Game.PoolsFor(player, 100);
-            int increase = Math.Min(ordinary.Strength, ordinary.Intelligence);
-            Assert.True(increase > 0);
-            Assert.Equal(ordinary.CriticalStrikeChancePct + increase, player.Pools.CriticalStrikeChancePct);
-            Assert.Equal(ordinary.SpellCriticalStrikeChancePct + increase, player.Pools.SpellCriticalStrikeChancePct);
-            Assert.True(player.Pools.AttackCriticalStrikeChance > ordinary.AttackCriticalStrikeChance);
-            Assert.True(player.Pools.SpellCriticalStrikeChance > ordinary.SpellCriticalStrikeChance);
-            Assert.Equal(ordinaryRaw + increase,
-                Game.CharacterPlayerStats(player).GetValueOrDefault(Stat.CriticalStrikeChancePlusPct));
+            int lower = Math.Min(ordinary.Strength, ordinary.Intelligence);
+            Assert.True(lower > 0);
+            foreach (int perPoint in new[] { 1, 2 })
+            {
+                Set(Stat.IncreaseCritChanceByLowestOfStrOrInt, perPoint);
+                player.Pools = Game.PoolsFor(player, 100);
+                int increase = perPoint * lower;
+                Assert.Equal(ordinary.CriticalStrikeChancePct + increase, player.Pools.CriticalStrikeChancePct);
+                Assert.Equal(ordinary.SpellCriticalStrikeChancePct + increase, player.Pools.SpellCriticalStrikeChancePct);
+                Assert.True(player.Pools.AttackCriticalStrikeChance > ordinary.AttackCriticalStrikeChance);
+                Assert.True(player.Pools.SpellCriticalStrikeChance > ordinary.SpellCriticalStrikeChance);
+                Assert.Equal(ordinaryRaw + increase,
+                    Game.CharacterPlayerStats(player).GetValueOrDefault(Stat.CriticalStrikeChancePlusPct));
+            }
             return ordinary;
         }
 
