@@ -261,7 +261,19 @@ public static class ChargeGains
                 _ => new(type, 1, label),
             });
         }
-        if (e is ChargeEvent.Hit hit)
+        if (e is ChargeEvent.Kill)
+        {
+            // A single chance grants BOTH charges. Two independent Rule entries would spend a second roll
+            // and could yield only one charge. Keep each gain separate for its own limits and triggers.
+            const uint pair = Stat.GainFrenzyAndPowerChargeOnKillPct;
+            if (Rolls(get(pair) + (skill?.Invoke(pair) ?? 0), rng))
+            {
+                string source = Stats.Name(pair);
+                gains.Add(new(ChargeType.Frenzy, 1, source));
+                gains.Add(new(ChargeType.Power, 1, source));
+            }
+        }
+        else if (e is ChargeEvent.Hit hit)
         {
             // Once per use: an area hit on several monsters gives one charge (its first target).
             if (hit.SkillEffect == "Frenzy" && hit.Primary) gains.Add(new(ChargeType.Frenzy, 1, "Frenzy hit"));
