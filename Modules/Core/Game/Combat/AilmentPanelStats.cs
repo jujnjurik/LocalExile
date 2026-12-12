@@ -88,7 +88,6 @@ public static class AilmentPanelStats
         new(Stat.SupportBetterAilmentsAilmentDamagePlusPctFinal), new(Stat.SupportUnboundAilmentsAilmentDamagePlusPctFinal),
         new(Stat.SupportEfficacyDamageOverTimePlusPctFinal), new(Stat.SupportRapidDecayDamageOverTimePlusPctFinal),
         new(Stat.EssenceSupportDamageOverTimePlusPctFinal),
-        new(Stat.TricksterDamageOverTimePlusPctFinal),
         new(Stat.DebilitateDamagePlusPctFinal), new(Stat.SappedDamagePlusPctFinal),
         new(Stat.SupportBrutalityPhysicalDamagePlusPctFinal, DamageTypeHistory.Physical),
         new(Stat.SupportMaimChancePhysicalDamagePlusPctFinal, DamageTypeHistory.Physical),
@@ -358,7 +357,8 @@ public static class AilmentPanelStats
             * DamageStats.QuillRainMore(get)
             // Trickster Polymath: "X% more Damage for each different type of Mastery you have Allocated".
             * (get(Stat.TricksterDamagePlusPctFinalPerDifferentMastery) is var perMastery and not 0
-                ? Math.Max(0, 1 + (double)perMastery * get(Stat.NumberOfDifferentMasteries) / 100) : 1);
+                ? Math.Max(0, 1 + (double)perMastery * get(Stat.NumberOfDifferentMasteries) / 100) : 1)
+            * DamageStats.DamageOverTimeMore(get);
         ReadOnlySpan<(DamageTypeHistory History, int Increased)> typed =
         [
             (DamageTypeHistory.Physical, get(Stat.PhysicalDamagePlusPct)),

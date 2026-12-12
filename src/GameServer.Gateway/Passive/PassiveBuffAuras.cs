@@ -74,6 +74,14 @@ public static class PassiveBuffAuras
     /// <summary>The passive blind aura: every enemy in it is Blinded (Game.Blinded).</summary>
     public const string BlindTemplate = "SaboteurBlind";
 
+    /// <summary>Stat-carrier template supplying Infused Toxins' poison base-crit cap without a client buff icon.</summary>
+    public const string PoisonCritCapTemplate = "AssassinInfusedToxinsPoisonCritCap";
+
+    /// <summary>Server stat carrying the poison base critical strike cap override (permyriad); 0 uses vanilla 200.</summary>
+    public static uint PoisonBaseCritCapPermyriadStat => Stat.Of("poison_base_crit_chance_permyriad_cap");
+
+    static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate];
+
     // On the player and his allies within the radius.
     static readonly HashSet<string> AllyAuraTemplates =
     [
@@ -225,9 +233,15 @@ public static class PassiveBuffAuras
 
     public static Dictionary<uint, int> WithSelfBuffs(Dictionary<uint, int> stats, IEnumerable<ushort> nodes, bool ruthless)
     {
-        foreach (var buff in SelfBuffsFor(nodes, ruthless))
+        static void Merge(Dictionary<uint, int> target, Aura buff)
+        {
             foreach (var (key, value) in buff.Stats)
-                stats[key] = (int)Math.Clamp((long)stats.GetValueOrDefault(key) + value, int.MinValue, int.MaxValue);
+                target[key] = (int)Math.Clamp((long)target.GetValueOrDefault(key) + value, int.MinValue, int.MaxValue);
+        }
+        foreach (var buff in SelfBuffsFor(nodes, ruthless))
+            Merge(stats, buff);
+        foreach (var buff in SelfBuffsFor(nodes, ruthless, static a => StatCarrierTemplates.Contains(a.Template)))
+            Merge(stats, buff);
         return stats;
     }
 
@@ -275,8 +289,11 @@ public static class PassiveBuffAuras
             {
                 var granted = definitions[definition].Ints("GrantedStats");
                 var values = t.Ints("Buff_StatValues");
+                if (id == PoisonCritCapTemplate && values.Length == 1)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(PoisonBaseCritCapPermyriadStat, values[0])]);
                 // A template whose values do not line up with its definition's stats is left out rather than misapplied.
-                if (granted.Length == values.Length)
+                else if (granted.Length == values.Length)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
                         [.. t.Ints("__col4")],
                         [.. granted.Zip(values, (stat, value) => ((uint)(stat + 1), value))]);
