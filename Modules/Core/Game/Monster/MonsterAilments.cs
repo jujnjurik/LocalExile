@@ -66,8 +66,18 @@ public static partial class Game
             + (m.Life * 2L <= m.MaxLife ? m.Curses[Stat.DamageTakenPlusPctOnLowLife] : 0))
         * MonsterToughnessFactor(m.Effects) * (hit ? EnemyFortificationHitFactor(m, now) : 1);
 
-    static MonsterElementalAilments.ShockRules MonsterShockRules(Func<uint, int> get) =>
-        new(get(Stat.RaiderShockMaximumEffectOverridePct), get(Stat.RaiderShocksYouApplyCanStackUpTo50Times) != 0 ? 50 : 0);
+    /// <summary>Optional server-only override for the stacking-shock limit when
+    /// <see cref="Stat.RaiderShocksYouApplyCanStackUpTo50Times"/> is active (defaults to 50).</summary>
+    public static readonly uint ShockStackLimitOverrideStat = Stat.Of("shock_stack_limit_override");
+
+    internal static MonsterElementalAilments.ShockRules MonsterShockRules(Func<uint, int> get)
+    {
+        int stacks = get(Stat.RaiderShocksYouApplyCanStackUpTo50Times);
+        int stackLimit = stacks == 0 ? 0
+            : get(ShockStackLimitOverrideStat) is > 0 and var limit ? limit
+            : stacks > 1 ? stacks : 50;
+        return new(get(Stat.RaiderShockMaximumEffectOverridePct), stackLimit);
+    }
 
     static MonsterElementalAilments.HitRules MonsterHitAilmentRules(Func<uint, int> get)
     {

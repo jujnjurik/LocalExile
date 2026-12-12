@@ -150,6 +150,30 @@ public class InflictedAilmentTests
         Assert.Equal(77, Magnitude(Shock, Taken(lightning: 300),
             With(("unique_voltaxic_rift_shock_maximum_magnitude_override", 100))));
 
+        // Stacking shocks: stock flag defaults to 50 stacks, override stat raises the cap only when stacking is active.
+        Assert.Equal(0, Game.MonsterShockRules(Raw(("shock_stack_limit_override", 65)).GetValueOrDefault).StackLimit);
+        Assert.Equal(50, Game.MonsterShockRules(Raw(("raider_shocks_you_apply_can_stack_up_to_50_times", 1)).GetValueOrDefault).StackLimit);
+        var shockRules65 = Game.MonsterShockRules(new Dictionary<uint, int>
+        {
+            [Stat.RaiderShockMaximumEffectOverridePct] = 2,
+            [Stat.RaiderShocksYouApplyCanStackUpTo50Times] = 1,
+            [Game.ShockStackLimitOverrideStat] = 65,
+        }.GetValueOrDefault);
+        Assert.Equal((2, 65), (shockRules65.MagnitudeLimit, shockRules65.StackLimit));
+        var stackedMonster = new MonsterElementalAilments();
+        var stockRules50 = Game.MonsterShockRules(new Dictionary<uint, int>
+        {
+            [Stat.RaiderShockMaximumEffectOverridePct] = 2,
+            [Stat.RaiderShocksYouApplyCanStackUpTo50Times] = 1,
+        }.GetValueOrDefault);
+        for (int i = 0; i < 70; i++)
+            stackedMonster.WithoutDamage(Shock, 4, now: i * 0.01, _ => 0, _ => 0, area: 1, stated: 10, rules: stockRules50);
+        Assert.Equal(100, stackedMonster.Magnitude(Shock, 1));
+        var expandedMonster = new MonsterElementalAilments();
+        for (int i = 0; i < 70; i++)
+            expandedMonster.WithoutDamage(Shock, 4, now: i * 0.01, _ => 0, _ => 0, area: 1, stated: 10, rules: shockRules65);
+        Assert.Equal(130, expandedMonster.Magnitude(Shock, 1));
+
         // "Chill/Shock Attackers for 4 seconds on Block" deals no damage: a 10% chill and a 15% shock through the effect
         // modifiers, for 4 s through the duration modifiers.
         static MonsterElementalAilments.Effect OnBlock(MonsterElementalAilments.Kind kind, Func<uint, int> player) =>
