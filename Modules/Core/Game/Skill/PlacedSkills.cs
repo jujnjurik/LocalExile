@@ -322,6 +322,14 @@ public static partial class Game
         Stat.SupportAdditionalTrapMinePctChanceFor2AdditionalTrapMine,
         Stat.SupportAdditionalTrapMinePctChanceFor3AdditionalTrapMine,
     ];
+    internal static int RollPlacementExtras(Func<uint, int> get, bool mine, Random random)
+    {
+        int extra = SwiftAssemblyExtra(get, random);
+        if (!mine) return extra + (RandomRolls.Chance(get(Stat.ChanceToThrow4AdditionalTrapsPct), 100, random) ? 4 : 0);
+        int chance = get(Stat.ChanceToPlaceAnAdditionalMinePct);
+        return extra + (chance > 0 && RandomRolls.Chance(chance, 100, random) ? 1 : 0);
+    }
+
     public static int SwiftAssemblyExtra(Func<uint, int> get, Random random)
     {
         int total = 0;
@@ -454,9 +462,7 @@ public static partial class Game
             int Get(uint n) => GolemStat(gem.Stats, n) + GolemStat(playerStats, n);
             // Keep the same random count for both capacity removal and release.
             var random = AreaRng(player);
-            randomExtra = SwiftAssemblyExtra(Get, random);
-            if (!admission.Mine && RandomRolls.Chance(Get(Stat.ChanceToThrow4AdditionalTrapsPct), 100, random))
-                randomExtra += 4;
+            randomExtra = RollPlacementExtras(Get, admission.Mine, random);
             seconds = PlacedThrowActionSeconds(player, gem.Effect, Get, admission.Mine);
         }
         // The oldest traps or mines over the limit go when the throw starts, in a packet of their own. Removed in the

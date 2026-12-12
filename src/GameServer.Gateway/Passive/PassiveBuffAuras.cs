@@ -80,7 +80,13 @@ public static class PassiveBuffAuras
     /// <summary>Server stat carrying the poison base critical strike cap override (permyriad); 0 uses vanilla 200.</summary>
     public static uint PoisonBaseCritCapPermyriadStat => Stat.Of("poison_base_crit_chance_permyriad_cap");
 
-    static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate];
+    const string AreaRollTemplate = "AreaHitDamageRoll";
+    const string GroundTemplate = "ConsecratedGroundTracksEnemies";
+    public static readonly uint AreaRollChance = Stat.Of("area_hit_more_damage_chance_%");
+    public static readonly uint AreaRollMore = Stat.Of("area_hit_damage_+%_final_on_success");
+    public static readonly uint TrackGroundEnemies = Stat.Of("consecrated_ground_tracks_enemy_damage_taken");
+
+    static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate, AreaRollTemplate, GroundTemplate];
 
     // On the player and his allies within the radius.
     static readonly HashSet<string> AllyAuraTemplates =
@@ -287,6 +293,12 @@ public static class PassiveBuffAuras
                 if (id == PoisonCritCapTemplate && values.Length == 1)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
                         [.. t.Ints("__col4")], [(PoisonBaseCritCapPermyriadStat, values[0])]);
+                else if (id == AreaRollTemplate && values.Length == 2)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(AreaRollChance, values[0]), (AreaRollMore, values[1])]);
+                else if (id == GroundTemplate && values.Length == 1)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(TrackGroundEnemies, values[0])]);
                 // A template whose values do not line up with its definition's stats is left out rather than misapplied.
                 else if (granted.Length == values.Length)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),

@@ -41,6 +41,14 @@ public static partial class Game
     static int ConsecratedEnemyDamageTakenNow(Player player) =>
         UtilityFlaskStat(player, FlaskGrounds.EnemyDamageTakenStat);
 
+    static FlaskGrounds.Ground WithGroundDamage(FlaskGrounds.Ground ground, IReadOnlyDictionary<uint, int> stats) =>
+        stats.GetValueOrDefault(PassiveBuffAuras.TrackGroundEnemies) == 0 ? ground : ground with
+        {
+            TracksEnemyDamage = true,
+            EnemyDamageTakenPct = ActorScale.Saturate((long)ground.EnemyDamageTakenPct
+                + stats.GetValueOrDefault(Stat.ConsecratedGroundEnemyDamageTakenPlusPct)),
+        };
+
     // The modifier belongs to this ground's creator and is captured once at creation.
     static FlaskGrounds.Ground CreateOwnConsecratedGroundLocked(Player player, (int X, int Y) at, int radius,
         double ends, IReadOnlyDictionary<uint, int> playerStats)
@@ -57,11 +65,11 @@ public static partial class Game
             ? StatSourceValues(player).GetValueOrDefault(
                 Stat.ConsecratedGroundEffectLingersForMsAfterLeavingTheAreaWhileAffectedByZealotry)
             : 0;
-        return new(FlaskGrounds.Kind.ConsecratedGround, at.X, at.Y, radius, ends,
+        return WithGroundDamage(new(FlaskGrounds.Kind.ConsecratedGround, at.X, at.Y, radius, ends,
             QueueGroundArtLocked(player, FlaskGrounds.Kind.ConsecratedGround, at, radius), enemyTaken)
         {
             AdditionalLingerMs = lingerMs,
-        };
+        }, playerStats);
     }
 
     /// <summary>The strongest value of a stat the running utility flasks grant (their "during effect" mods).</summary>
@@ -134,11 +142,25 @@ public static partial class Game
     // presents them again.
     const ZoneKind FlaskGroundZones = ZoneKind.FlaskGrounds;
 
-    static void SyncFlaskGroundZones(Player player)
+    internal static void SyncFlaskGroundZones(Player player)
     {
         var hostile = ReachesHostileMonsters(player, body: false);
-        SyncZones(player, player.Id, FlaskGroundZones, player.FlaskGrounds.Grounds.Select(g => (g.Id, g.Radius, (g.X, g.Y))),
-            new(id => id.Value == player.Id ? 0 : hostile(id), Changed: _ => PresentNearby(player)));
+        var state = player.FlaskGrounds;
+        var grounds = state.Grounds;
+        bool tracking = grounds.Any(g => g.TracksEnemyDamage);
+        // Keep tracking through SyncZones: removal of the last patch also emits leave events.
+        state.TrackingEnemyDamage |= tracking;
+        SyncZones(player, player.Id, FlaskGroundZones, grounds.Select(g => (g.Id, g.Radius, (g.X, g.Y))),
+            new(id => id.Value == player.Id ? 0 : hostile(id), Changed: id =>
+            {
+                PresentNearby(player);
+                if (!state.TrackingEnemyDamage || id.Value == player.Id
+                    || !player.Area.Monsters.TryGetValue(id.Value, out var monster)) return;
+                int taunt = monster.TauntedUntil > AreaTime(player) && monster.TauntingPlayerId is uint source
+                    && TauntingPlayer(player, source) is { } taunter ? taunter.EnemyDebuffs.TauntedDamageTakenPct : 0;
+                monster.TakenFromPlayer.All = ActorScale.Saturate((long)taunt + ConsecratedEnemyDamageTaken(player, id.Value));
+            }));
+        state.TrackingEnemyDamage = tracking;
     }
 
     // Whether a ground of the kind covers the monster.
@@ -284,6 +306,8 @@ public static partial class Game
                 double.PositiveInfinity, StatSourceValues(player)));
             SyncFlaskGroundZones(player);
         }
+        else if (stale is { TracksEnemyDamage: true })
+            SyncFlaskGroundZones(player);
         // A ground placed this step has its members from the next movement update; until then its cells decide.
         var covering = AreaPlayers(player).Where(owner => !owner.Closed && !owner.LeavingArea)
             .SelectMany(owner => owner.FlaskGrounds.Grounds.Where(g => g.Kind == FlaskGrounds.Kind.ConsecratedGround

@@ -144,6 +144,7 @@ public static class FlaskGrounds
         public Func<double, bool>? SourceAlive { get; init; }
         public bool GrantsCurseImmunity { get; init; }
         public int LifeRegenerationPerMinutePct { get; init; } = DefaultConsecratedRegenPerMinutePct;
+        public bool TracksEnemyDamage { get; init; }
         public int AdditionalLingerMs { get; init; }
         public bool Covers((int X, int Y) at) => (at.X - X) * (at.X - X) + (at.Y - Y) * (at.Y - Y) <= Radius * Radius;
     }
@@ -159,6 +160,7 @@ public static class FlaskGrounds
     /// stands on consecrated ground (its buff id), and the consecrated ground around him while stationary.</summary>
     public sealed class State
     {
+        public bool TrackingEnemyDamage { get; set; }
         readonly List<Ground> _grounds = [];
         readonly Dictionary<uint, ushort> _blinded = [];
         readonly Dictionary<uint, (ushort Buff, double LastCovered)> _profane = [];
