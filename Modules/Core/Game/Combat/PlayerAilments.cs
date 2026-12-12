@@ -574,8 +574,8 @@ public static partial class Game
         double factor = player.ElementalAilments.TotalActionFactor(now, get(Stat.ActionSpeedMinusPct) - extra,
             get(Stat.ActionSpeedMinusPctFromChill))
             * (unaffectedByTc ? 1 : TemporalChainsActionFactor(get(Stat.TemporalChainsActionSpeedPlusPctFinal)));
-        if (get(Stat.ActionSpeedCannotBeReducedBelowBase) != 0) factor = Math.Max(1, factor);
-        else if (get(Stat.ActionSpeedIsAtLeast90Pct) != 0) factor = Math.Max(0.9, factor);
+        double floor = PlayerElementalAilments.ActionSpeedMinimumFactor(get);
+        if (floor > 0) factor = Math.Max(floor, factor);
         // Rakiata's Leadership: action speed cannot be modified below 100% + this value (the level 1 spirit's 10 is
         // the wiki's "at least 110% of base value").
         int minimum = get(Stat.ActionSpeedPlusPctMinimumValueFromRakiatasLeadership);

@@ -202,14 +202,15 @@ public readonly record struct TargetStateEffects(
     int BleedIncreased = 0,
     int BleedMorePct = 0,
     int BleedDotMultiplierPlus = 0,
-    int IgniteIncreased = 0)
+    int IgniteIncreased = 0,
+    int PhysicalAsExtraChaosPct = 0)
 {
     public bool HasAddedBase => !AddedBasePhysical.IsZero || !AddedBaseFire.IsZero
         || !AddedBaseCold.IsZero || !AddedBaseLightning.IsZero || !AddedBaseChaos.IsZero;
 
     public bool HasAddedHitOnly => !AddedHitFire.IsZero || !AddedHitLightning.IsZero;
 
-    public bool HasConversionGain => ColdAsExtraFirePct > 0 || LightningAsExtraColdPct > 0;
+    public bool HasConversionGain => ColdAsExtraFirePct > 0 || LightningAsExtraColdPct > 0 || PhysicalAsExtraChaosPct > 0;
 
     public double GeneralMoreFactor => GeneralMorePct == 0 ? 1.0 : Math.Max(0, 1 + GeneralMorePct / 100.0);
 
@@ -244,6 +245,7 @@ public readonly record struct TargetStateEffects(
         var clone = conversion.Clone();
         if (ColdAsExtraFirePct > 0) clone.AddGain(DamageType.Cold, DamageType.Fire, ColdAsExtraFirePct);
         if (LightningAsExtraColdPct > 0) clone.AddGain(DamageType.Lightning, DamageType.Cold, LightningAsExtraColdPct);
+        if (PhysicalAsExtraChaosPct > 0) clone.AddGain(DamageType.Physical, DamageType.Chaos, PhysicalAsExtraChaosPct);
         return clone;
     }
 
@@ -300,6 +302,7 @@ public static class TargetStateModifiers
         || get(Stat.GladiatorDamageVsRareUniqueEnemiesPlusPctFinalPerSecondInYourPresenceUpTo100Pct) != 0
         || get(Stat.GladiatorDamageVsRareUniqueEnemiesPlusPctFinalPer2SecondsInYourPresenceUpTo50Pct) != 0
         || get(Stat.LightningDamagePctToAddAsColdVsChilledEnemies) != 0
+        || get(Stat.PhysicalDamagePctToAddAsChaosVsPoisonedEnemies) != 0
         || get(Stat.MinimumAddedColdDamageVsChilledEnemies) != 0
         || get(Stat.MaximumAddedColdDamageVsChilledEnemies) != 0
         || get(Stat.MinimumAddedFireDamageVsIgnitedEnemies) != 0
@@ -334,6 +337,7 @@ public static class TargetStateModifiers
             || (spell && Has(Stat.EnemiesYouUnnerveHaveEnemySpellCriticalStrikeChancePlusPctAgainstSelf))
             || (includeFullLifeIncrease && Has(Stat.CriticalStrikeChanceAgainstEnemiesOnFullLifePlusPct))
             || (!spell && melee && Has(Stat.MeleeAttackCriticalStrikeChanceAgainstEnemiesThatAreExcommunicatedPct))
+            || Has(Stat.AdditionalCriticalStrikeChancePermyriadPerPoisonOnEnemyUpTo2Pct)
             || Has(Stat.AmbushPassiveCriticalStrikeChanceVsEnemiesOnFullLifePlusPctFinal)
             || Has(Stat.AbyssalGazeMaimYouApplyCausesEnemyCriticalStrikeChancePlusPctFinalAgainstSelfIfEnoughRangedAbyssJewels)
             || Has(Stat.AssassinatePassiveCriticalStrikeChanceVsEnemiesOnLowLifePlusPctFinal)
@@ -426,6 +430,7 @@ public static class TargetStateModifiers
 
         // 2. Conditional Gain-as-Extra (ColdAsExtraFire is handled by TargetDamage.ContactDamage)
         int lightningAsExtraCold = state.Chilled ? Math.Max(0, Sum(Stat.LightningDamagePctToAddAsColdVsChilledEnemies)) : 0;
+        int physicalAsExtraChaos = state.Poisoned ? Math.Max(0, Sum(Stat.PhysicalDamagePctToAddAsChaosVsPoisonedEnemies)) : 0;
 
         // 3. Conditional Flat Added Damage (Global vs Ignited/Cold/Lightning/Curse handled by TargetDamage.AilmentTargetFlatDamage)
         DamageRange addedBasePhys = default, addedBaseFire = default, addedBaseCold = default, addedBaseChaos = default;
@@ -469,6 +474,12 @@ public static class TargetStateModifiers
 
         if (context.Melee && state.Excommunicated)
             baseCritPermyriad += Sum(Stat.MeleeAttackCriticalStrikeChanceAgainstEnemiesThatAreExcommunicatedPct);
+        int perPoisonCrit = Sum(Stat.AdditionalCriticalStrikeChancePermyriadPerPoisonOnEnemyUpTo2Pct);
+        if (perPoisonCrit > 0 && state.PoisonStacks > 0)
+        {
+            int cap = Sum(PassiveBuffAuras.PoisonBaseCritCapPermyriadStat) is > 0 and var capOverride ? capOverride : 200;
+            baseCritPermyriad += Math.Min((long)cap, (long)perPoisonCrit * state.PoisonStacks);
+        }
 
         static double ScaleMore(double factor, int pct) => pct == 0 ? factor : factor * Math.Max(0, 1 + pct / 100.0);
         if (state.FullLife)
@@ -551,7 +562,8 @@ public static class TargetStateModifiers
             BleedIncreased: bleedIncreased,
             BleedMorePct: bleedMorePct,
             BleedDotMultiplierPlus: bleedDotMulti,
-            IgniteIncreased: igniteIncreased);
+            IgniteIncreased: igniteIncreased,
+            PhysicalAsExtraChaosPct: physicalAsExtraChaos);
     }
 
     /// <summary>Zero-allocation scaling of a base critical strike chance (in permyriad 0..10000) by target-state modifiers.</summary>

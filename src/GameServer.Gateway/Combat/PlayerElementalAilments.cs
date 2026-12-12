@@ -219,6 +219,19 @@ public sealed class PlayerElementalAilments
             || kind is Kind.Ignite or Kind.Shock && get(Stat.ImmuneToIgniteAndShock) != 0;
     }
 
+    /// <summary>Personal action-speed minimum factor from <c>NotAffectedByActionSpeedModifiers</c>,
+    /// <c>ActionSpeedCannotBeReducedBelowBase</c>, and <c>action_speed_is_at_least_90%</c> (16787: stock 1 means 90%,
+    /// higher values are integer percentages such as 112).</summary>
+    public static double ActionSpeedMinimumFactor(Func<uint, int> get)
+    {
+        if (get(Stat.NotAffectedByActionSpeedModifiers) != 0) return 1;
+        double floor = get(Stat.ActionSpeedCannotBeReducedBelowBase) != 0 ? 1 : 0;
+        int atLeast = get(Stat.ActionSpeedIsAtLeast90Pct);
+        if (atLeast != 0)
+            floor = Math.Max(floor, atLeast == 1 ? 0.9 : Math.Max(0, atLeast / 100.0));
+        return floor;
+    }
+
     public void Reconcile(Func<uint, int> get)
     {
         bool changed = false;
@@ -231,9 +244,7 @@ public sealed class PlayerElementalAilments
             unaffectedByShock = get(Stat.UnaffectedByShock) != 0 || get(Stat.VirtualUnaffectedByShock) != 0;
             unaffectedByIgnite = get(Stat.UnaffectedByIgnite) != 0 || get(Stat.VirtualUnaffectedByIgnite) != 0
                 || get(Stat.UnaffectedByDamagingAilments) != 0;
-            actionFloor = get(Stat.ActionSpeedCannotBeReducedBelowBase) != 0
-                || get(Stat.NotAffectedByActionSpeedModifiers) != 0 ? 1
-                : get(Stat.ActionSpeedIsAtLeast90Pct) != 0 ? 0.9 : 0;
+            actionFloor = ActionSpeedMinimumFactor(get);
             actionCeiling = get(Stat.NotAffectedByActionSpeedModifiers) != 0 ? 1 : double.PositiveInfinity;
             chillReversed = get(Stat.ChillEffectIsReversed) != 0;
         }
