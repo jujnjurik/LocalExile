@@ -125,6 +125,7 @@ Part of [Status](../Status.md); what to build next in this area is in
 - Conditional critical policy (#242): signed clamp, luck, unarmed multiplier and one roll per gem use.
   Docs: [11](../docs/protocol/11-skills.md), conditional critical policy.
 - Generic Rage (#281), including effective-Rage scaling (`rage_effect_+%`) for per-Rage attack speed (Crave the Slaughter), armour, movement speed and stun threshold. Docs: [26](../docs/protocol/26-rage.md).
+  Life regeneration can contribute non-delaying Rage regeneration; live client verification is pending.
 - Berserk requires and drains Rage, scales its effects, and holds its cooldown until the buff ends.
 - Unbound Avatar consumes 100 Unbound Fury. Its 500 ms base cooldown starts when the ten-second buff ends.
 - Withering Step grants Elusive and Phasing, Withers each enemy once per use, and holds Blink recovery while active.

@@ -34,7 +34,19 @@ public static class RageStats
         int swordBonus = get(Stat.MaximumRagePerEquippedOneHandedSword);
         if (swordBonus != 0 && WieldingSword(Game.ActiveMainHand(player)?.Type?.Class, Game.ActiveOffHand(player)?.Type?.Class))
             inputs = inputs with { MaximumBonus = ActorScale.Saturate(inputs.MaximumBonus + (long)swordBonus) };
-        return inputs with { NonDelayingRegenerationPerMinute = ManaRegenerationPerMinute(player, get) };
+        return inputs with
+        {
+            NonDelayingRegenerationPerMinute = ManaRegenerationPerMinute(player, get)
+                + LifeRegenerationPerMinute(get, player.Pools.Life, player.Pools.EnergyShield),
+        };
+    }
+
+    internal static double LifeRegenerationPerMinute(Func<uint, int> get, uint maxLife, uint maxEnergyShield)
+    {
+        int divisor = get(Stat.Regenerate1RagePerXLifeRegeneration);
+        if (divisor <= 0) return 0;
+        return Math.Max(0, PanelStats.LifeRegeneration(get, maxLife, maxEnergyShield,
+            Game.LifeRegenerationKeystoneFactor(get)).Life / divisor);
     }
 
     internal static bool WieldingSword(string? main, string? off)

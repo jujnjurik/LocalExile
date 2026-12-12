@@ -165,6 +165,7 @@ The issue #75 native matrices were run on the source LocalExile revisions, not r
 
 ### Rage extensions
 
+- Verify Life-regeneration-based Rage gain and its recovery interactions with the real client.
 - Native composition with supported projectiles, area sweeps, equipment sources, notification delays and slow
   destination loading; queued refreshes across expiry and decay-speed modifiers.
   Capped regeneration now refreshes activity at any advance cadence (policy v2); measure
