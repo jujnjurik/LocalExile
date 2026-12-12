@@ -477,6 +477,19 @@ public static partial class Game
         }
     }
 
+    /// <summary>Optional server-only percentage cap on monster action speed (for example 87 for 87% of base value).</summary>
+    public static readonly uint ActionSpeedCapPctStat = Stat.Of("action_speed_cap_%");
+
+    internal static double? MonsterActionSpeedCap(SpawnedMonster m)
+    {
+        double? cap = m.Effects[Stat.ActionSpeedIsAtMost90Pct] is int flag and > 0
+            ? (flag == 1 ? 0.9 : flag / 100.0)
+            : null;
+        if (m.Effects[ActionSpeedCapPctStat] is int pct and > 0)
+            cap = cap is double existing ? Math.Min(existing, pct / 100.0) : pct / 100.0;
+        return cap;
+    }
+
     /// <summary>Increased/reduced action speed adds with chill; less action speed (Temporal Chains) multiplies it.
     /// Freeze stops actions, while Unstoppable floors the final factor at the base value without discarding haste.</summary>
     public static double MonsterActionFactor(SpawnedMonster m, double now) => MonsterActionFactor(m, now, freeze: true);
@@ -489,7 +502,7 @@ public static partial class Game
                 + GlimpseOfEternityActionSlowPct(m, now)
                 + m.Ailments.Magnitude(MonsterElementalAilments.Kind.Chill, now)) / 100.0)
                 * (now < m.ReceivedActionUntil ? m.ReceivedActionFactor : 1);
-        if (m.Effects[Stat.ActionSpeedIsAtMost90Pct] > 0) factor = Math.Min(factor, 0.9);
+        if (MonsterActionSpeedCap(m) is double cap) factor = Math.Min(factor, cap);
         // A row-stated floor (CannotBeSlowedBelowValueBosses: "Action Speed cannot be modified to below 50% of base
         // value") holds against chill and every other slow, not only Temporal Chains; freeze still stops it above.
         // Looked up only when slowed below base, so unslowed monsters pay nothing.
@@ -1168,7 +1181,7 @@ public static partial class Game
         bool onslaught = m.TemporaryStats.ContainsKey(EnemyOnslaughtKey);
         if (elementalIdle && groundHinder == 0 && !onslaught && !TimedWalkDebuff(now, m) && SpiderHinder(m, now) == 0
             && vines == 1 && grasping == 1 && trap == 1 && snare == 1
-            && m.Effects[Stat.ActionSpeedMinusPct] == 0 && m.Effects[Stat.ActionSpeedIsAtMost90Pct] == 0
+            && m.Effects[Stat.ActionSpeedMinusPct] == 0 && MonsterActionSpeedCap(m) is null
             && a.WalkFactor == 1 && a.SentActionSpeed == 0 && !m.MaimedMovementShown && !lowLifeMove && !temporaryMove) return;
         if (!elementalIdle) PresentMonsterElementalAilmentsLocked(player, id, a, now);
         double action = MonsterActionFactor(m, now, freeze: false);

@@ -9,6 +9,17 @@ public static partial class Game
     // cleared with the player's other recent events).
     const string PoisonsInflictedEvent = "poisons_inflicted";
 
+    /// <summary>Optional server-only cap override for <see cref="Stat.PoisonDurationPlusPctPerPoisonAppliedRecently"/>
+    /// (defaults to 100). <see cref="Stat.AssassinPoisonDurationPlusPctUpTo100Pct"/> also overrides the cap when positive.</summary>
+    public static readonly uint RecentPoisonDurationCapPctStat = Stat.Of("recent_poison_duration_cap_pct");
+
+    internal static int RecentPoisonDurationCapPct(Func<uint, int> get)
+    {
+        int serverCap = get(RecentPoisonDurationCapPctStat);
+        int statCap = get(Stat.AssassinPoisonDurationPlusPctUpTo100Pct);
+        return serverCap > 0 ? serverCap : statCap > 0 ? statCap : 100;
+    }
+
     static int RecentPoisonDurationPct(Player? player, Func<uint, int> get)
     {
         int perPoison = get(Stat.PoisonDurationPlusPctPerPoisonAppliedRecently);
@@ -16,8 +27,8 @@ public static partial class Game
         long count = player.RecentEvents.Amount(PoisonsInflictedEvent, AreaTime(player));
         if (count <= 0) return 0;
         long pct = count * perPoison;
-        // "up to a maximum of 100%" applies to the increase; the reduced form has no cap.
-        return ActorScale.Saturate(perPoison > 0 ? Math.Min(100L, pct) : pct);
+        // "up to a maximum of 100%" (or overridden cap) applies to the increase; the reduced form has no cap.
+        return ActorScale.Saturate(perPoison > 0 ? Math.Min((long)RecentPoisonDurationCapPct(get), pct) : pct);
     }
 
     static MonsterPoisons.Settings PoisonSettingsFrom(IEnumerable<(uint Stat, int Value)> rows, string hand, Func<uint, int> get,

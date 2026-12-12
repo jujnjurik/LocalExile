@@ -16,6 +16,7 @@ public static partial class Game
     }
 
     internal const string TricksterActionSpeedCapTemplate = "TricksterNearbyEnemyActionSpeedCap";
+    internal const string SwiftKillerActionSpeedCapTemplate = "TricksterSwiftKillerActionSpeedCap";
     internal const string OccultistNearbyChilledTemplate = "OccultistNearbyEnemiesChilled";
     internal const string ChampionNearbyTauntedTemplate = "ChampionNearbyEnemiesTaunted";
 
@@ -33,6 +34,7 @@ public static partial class Game
         "ScionAuguryOfPenitence",
         "ScionAuguryOfPenitenceHardMode",
         TricksterActionSpeedCapTemplate,
+        SwiftKillerActionSpeedCapTemplate,
         "NearbyEnemiesHaveReducedCooldownRecovery",
         "AscedancyEnemyPhysicalDamageConvertedToFire",
         "CustomAscendancyEnemyPhysicalDamageConvertedToFire",
