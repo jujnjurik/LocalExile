@@ -269,6 +269,12 @@ public static class TargetStateModifiers
     /// <summary>Eye to Eye ("Projectiles deal X% increased Damage with Hits against nearby Enemies"): 25 cells (2.5 m).</summary>
     public const double NearbyProjectileCells = 25.0;
 
+    /// <summary>Optional server-only cap override for per-second presence more damage (defaults to 100).</summary>
+    public static readonly uint Presence1sMoreDamageCapStat = Stat.Of("presence_damage_vs_rare_unique_per_1s_cap");
+
+    /// <summary>Optional server-only cap override for per-2-seconds presence more damage (defaults to 50).</summary>
+    public static readonly uint Presence2sMoreDamageCapStat = Stat.Of("presence_damage_vs_rare_unique_per_2s_cap");
+
     public static bool IsFlameSurgeEffect(string? effectId) =>
         effectId is "FlameSurge" or "FlameSurgeAltX" or "FlameSurgeAltY";
 
@@ -406,10 +412,16 @@ public static class TargetStateModifiers
         {
             int per1s = Sum(Stat.GladiatorDamageVsRareUniqueEnemiesPlusPctFinalPerSecondInYourPresenceUpTo100Pct);
             if (per1s > 0)
-                generalMorePct = ActorScale.Saturate((long)generalMorePct + Math.Min(100L, (long)per1s * state.PresenceSeconds));
+            {
+                long cap1s = Sum(Presence1sMoreDamageCapStat) is > 0 and var cap ? cap : 100L;
+                generalMorePct = ActorScale.Saturate((long)generalMorePct + Math.Min(cap1s, (long)per1s * state.PresenceSeconds));
+            }
             int per2s = Sum(Stat.GladiatorDamageVsRareUniqueEnemiesPlusPctFinalPer2SecondsInYourPresenceUpTo50Pct);
             if (per2s > 0)
-                generalMorePct = ActorScale.Saturate((long)generalMorePct + Math.Min(50L, (long)per2s * (state.PresenceSeconds / 2)));
+            {
+                long cap2s = Sum(Presence2sMoreDamageCapStat) is > 0 and var cap ? cap : 50L;
+                generalMorePct = ActorScale.Saturate((long)generalMorePct + Math.Min(cap2s, (long)per2s * (state.PresenceSeconds / 2)));
+            }
         }
 
         // 2. Conditional Gain-as-Extra (ColdAsExtraFire is handled by TargetDamage.ContactDamage)
