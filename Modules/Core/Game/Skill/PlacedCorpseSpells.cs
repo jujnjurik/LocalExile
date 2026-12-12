@@ -213,7 +213,9 @@ public static partial class Game
                             hitOrigin: at, playerHit: playerHit, attackerHasReversedStat: playerHit,
                             decay: totem ? new(DecayActor.Totem)
                                 : device is not null ? new(device.Mine ? DecayActor.Mine : DecayActor.Trap) : default);
-                        IgniteOnHitLocked(this, id, monster, ignite, critical, now, playerIgnite: playerHit);
+                        IgniteOnHitLocked(this, id, monster, ignite, critical, now, default(AttackAilmentGains),
+                            playerIgnite: playerHit, ownIgnite: true, playerStats: caster,
+                            slayerDamage: playerHit || totem || device is not null);
                     }
                     finally { Player.Reservations.Secondary = previousSecondary; }
                 }

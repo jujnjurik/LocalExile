@@ -221,7 +221,8 @@ public static partial class Game
         var rolled = MonsterModHit(attacker, attack.Damage.Roll(random, BoneFeederHitUnlucky(attacker, now) ? -1 : 0),
             totem.Life, totem.MaxLife, random,
             out bool critical, now: now, cannotCrit: MonsterAttackCannotCrit(player, attacker, attack));
-        double incoming = multiplier * SappedDamageFactor(attacker, now);
+        double incoming = multiplier * SappedDamageFactor(attacker, now)
+            * TauntedDamageAgainstFactor(player, attackerId != 0 ? attackerId : attacker.ObjectId, attacker, totem, now);
         if (incoming != 1) rolled = rolled.Scale(incoming);
         // Totems/Totem.ot (the variety's base type) has -80% inherent damage taken. Its elemental and chaos resistances
         // are from MonsterTypes.

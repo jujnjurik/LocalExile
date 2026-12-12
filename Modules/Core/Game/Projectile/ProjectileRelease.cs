@@ -635,6 +635,7 @@ public static partial class Game
         {
             DistanceCritical = distanceCritical,
             WeaponAttack = weaponAttack,
+            SecondaryHit = hitInputs?.Secondary == true,
             DirectAttackContact = hitInputs is { Attack: true, Secondary: false },
             FreezingBowTrigger = weaponAttack && totem is null && swingHand == AttackHand.Main && attackSource?.Bow == true
                 ? CaptureFreezingBowTrigger(player, skillId, Player(Stat.MainHandTriggerSocketedSpellOnFreezingHit)) : null,

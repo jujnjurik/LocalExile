@@ -25,8 +25,12 @@ public static class DamageStats
         get(Stat.UniqueQuillRainDamagePlusPctFinal) is var quillRainMore and not 0
             ? Math.Max(0, 1 + quillRainMore / 100d) : 1;
 
+    public static double KilledRecentlyMore(Func<uint, int> get) =>
+        get(Stat.HaveKilledRecently) != 0 && get(Stat.DamagePlusPctIfEnemyKilledRecentlyFinal) is var killedMore and not 0
+            ? Math.Max(0, 1 + killedMore / 100d) : 1;
+
     public static double SkillDotMore(DamageType type, Func<uint, int> get) =>
-        EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * QuillRainMore(get);
+        EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * QuillRainMore(get) * KilledRecentlyMore(get);
     public static double EssenceSkillDotMore(DamageType type, Func<uint, int> get) =>
         Math.Max(0, 1 + get(Stat.EssenceSupportDamageOverTimePlusPctFinal) / 100d)
         * ((DamageTypes.HistoryOf(type) & DamageTypeHistory.Elemental) != 0

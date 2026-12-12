@@ -437,23 +437,36 @@ public static partial class Game
                     cryExerted, totalExertWarcries, playerStats, skillStats).ForWeapon(local).Against(m, now);
                 damageRoll = WithAilmentDoubleDamage(damageRoll, player.Id, m, now, playerStats);
                 long criticalDoubleDamage = HitRollModifiers.CriticalDoubleDamageOf(playerStats, skillStats);
+                bool RollMoltenCritical()
+                {
+                    int exertedBaseCrit = ActorScale.Saturate((long)ExertedAttackBonusCritPermyriad(totalExertWarcries, playerStats, skillStats)
+                        + criticalRoll.AmbushBaseCrit);
+                    int? moltenOffCrit = hand != AttackHand.Main && OffhandWeaponFor(player) is not null
+                        ? HandWeaponCritical(player, AttackHand.Off, playerStats) : null;
+                    int? moltenSwingCrit = SwingWeaponCritical(player, hand, playerStats);
+                    int criticalChance = CriticalChanceOn(player, id,
+                        SupportedCriticalChance(player, skillId, hand, moltenOffCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit),
+                        SupportedCriticalChanceVsBlinded(player, skillId, release: false, moltenSwingCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit),
+                        SupportedCriticalChanceVsGround(player, skillId, release: false, moltenSwingCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit));
+                    return RollCriticalStrike(player, criticalChance, skillStats, attack: true, skillRoll: criticalRoll, playerStats: playerStats)
+                        && EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                }
+                bool warBringerCrit = PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats);
+                bool critical = false;
+                if (warBringerCrit)
+                {
+                    critical = RollMoltenCritical();
+                    if (critical)
+                        contactHit = contactHit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(playerStats), keepPhysicalOrigin: true);
+                }
                 var rolled = WithConditionalSupportDamageLocked(player, skillStats, attack: true, m,
                     GameEvents.WithOutgoingDamage(player, playerStats, m,
                         damageRoll.RollBeforeCritical(contactHit, AreaRng(player), criticalDoubleDamage)), now, immolateResolved: true);
                 var hallowingFlame = AddHallowingFlameDamageLocked(player, m, ref rolled, now);
                 rolled = WithExertedAttackDamage(rolled, skillStats, cryExerted, otherWarcries, rallyingDamage,
                     playerStats, ambush: criticalRoll.AmbushExerted);
-                int exertedBaseCrit = ActorScale.Saturate((long)ExertedAttackBonusCritPermyriad(totalExertWarcries, playerStats, skillStats)
-                    + criticalRoll.AmbushBaseCrit);
-                int? moltenOffCrit = hand != AttackHand.Main && OffhandWeaponFor(player) is not null
-                    ? HandWeaponCritical(player, AttackHand.Off, playerStats) : null;
-                int? moltenSwingCrit = SwingWeaponCritical(player, hand, playerStats);
-                int criticalChance = CriticalChanceOn(player, id,
-                    SupportedCriticalChance(player, skillId, hand, moltenOffCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit),
-                    SupportedCriticalChanceVsBlinded(player, skillId, release: false, moltenSwingCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit),
-                    SupportedCriticalChanceVsGround(player, skillId, release: false, moltenSwingCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit));
-                bool critical = RollCriticalStrike(player, criticalChance, skillStats, attack: true, skillRoll: criticalRoll, playerStats: playerStats)
-                    && EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                if (!warBringerCrit)
+                    critical = RollMoltenCritical();
                 rolled = damageRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage);
                 int sourceMultiplier = CriticalMultiplierWithWeapon(
                     ActorScale.Saturate((long)criticalMultiplierBase + criticalRoll.AmbushCritMultiplier), m, local);

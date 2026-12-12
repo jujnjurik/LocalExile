@@ -14,6 +14,7 @@ public sealed record ProjectileOffense(DamagePacket Hit, bool Spell, int Accurac
 {
     internal Game.ArrowDistanceCritical? DistanceCritical { get; init; }
     public bool WeaponAttack { get; init; }
+    public bool SecondaryHit { get; init; }
     internal bool FiresWandProjectiles { get; init; }
     internal bool DirectAttackContact { get; init; }
     public GameServer.Core.Protocol.Instance.Item? SkeletonWeaponContactSource { get; init; }

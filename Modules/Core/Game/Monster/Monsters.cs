@@ -3753,7 +3753,7 @@ public static partial class Game
         double lessened = m.Ailments.ChillDamageDealtFactor(now) * SappedDamageFactor(m, now)
             * SigilEnemyDamageFactor(player, m, now)
             * PlaguebringerEnemyDamageFactorLocked(player, m, now)
-            * (ActiveMinionTaunter(player, id, m, now) is not null ? .9 : CompanionTauntedHitAgainstOtherFactor(player, m, now))
+            * TauntedDamageAgainstFactor(player, id, m, player, now)
             * EnemyAuraHitDamageFactorLocked(player, m, here, now);
         if (lessened < 1) (rolled, baseHit) = (rolled.Scale(lessened), baseHit.Scale(lessened));
         double eleAuraFactor = EnemyAuraElementalDamageFactorLocked(player, m, here, now);

@@ -828,20 +828,38 @@ public static partial class Game
                     defaultTotalWarcries, playerStats, ownPenetration).ForWeapon(weapon.LocalSources).Against(m, contactAt);
                 damageRoll = WithAilmentDoubleDamage(damageRoll, player.Id, m, contactAt, playerStats);
                 long criticalDoubleDamage = HitRollModifiers.CriticalDoubleDamageOf(playerStats, ownPenetration);
-                var ownRolled = GameEvents.WithOutgoingDamage(player, playerStats, m,
-                    damageRoll.RollBeforeCritical(hit, AreaRng(player), criticalDoubleDamage));
-                var hallowingFlame = AddHallowingFlameDamageLocked(player, m, ref ownRolled, contactAt);
-                int defaultExertedBaseCrit = ActorScale.Saturate((long)ExertedAttackBonusCritPermyriad(defaultTotalWarcries, playerStats, ownPenetration)
-                    + criticalRoll.AmbushBaseCrit);
-                int defaultCritChance = TargetStateCriticalChance(player, m, CriticalChanceOn(player, targetId,
-                    HandAttackCriticalChance(player, hand, playerStats, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
-                    AttackCriticalChanceVsBlinded(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
-                    AttackCriticalChanceVsGround(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
-                    applyTargetStateFactors: false),
-                    playerStats, ownPenetration, spell: false, includeFullLifeIncrease: true, at: contactAt, targetId: targetId, melee: weapon.Melee);
-                critical = RollCriticalStrike(player, WeaponCriticalChanceOverride(defaultCritChance, weapon.LocalSources),
-                        ownPenetration, skillRoll: criticalRoll)
-                    && GameServer.Core.World.EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                bool RollDefaultCritical()
+                {
+                    int defaultExertedBaseCrit = ActorScale.Saturate((long)ExertedAttackBonusCritPermyriad(defaultTotalWarcries, playerStats, ownPenetration)
+                        + criticalRoll.AmbushBaseCrit);
+                    int defaultCritChance = TargetStateCriticalChance(player, m, CriticalChanceOn(player, targetId,
+                        HandAttackCriticalChance(player, hand, playerStats, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
+                        AttackCriticalChanceVsBlinded(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
+                        AttackCriticalChanceVsGround(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
+                        applyTargetStateFactors: false),
+                        playerStats, ownPenetration, spell: false, includeFullLifeIncrease: true, at: contactAt, targetId: targetId, melee: weapon.Melee);
+                    return RollCriticalStrike(player, WeaponCriticalChanceOverride(defaultCritChance, weapon.LocalSources),
+                            ownPenetration, skillRoll: criticalRoll)
+                        && GameServer.Core.World.EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                }
+                DamagePacket ownRolled;
+                HallowingFlameEntry? hallowingFlame;
+                if (PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats))
+                {
+                    critical = RollDefaultCritical();
+                    if (critical)
+                        hit = hit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(playerStats), keepPhysicalOrigin: true);
+                    ownRolled = GameEvents.WithOutgoingDamage(player, playerStats, m,
+                        damageRoll.RollBeforeCritical(hit, AreaRng(player), criticalDoubleDamage));
+                    hallowingFlame = AddHallowingFlameDamageLocked(player, m, ref ownRolled, contactAt);
+                }
+                else
+                {
+                    ownRolled = GameEvents.WithOutgoingDamage(player, playerStats, m,
+                        damageRoll.RollBeforeCritical(hit, AreaRng(player), criticalDoubleDamage));
+                    hallowingFlame = AddHallowingFlameDamageLocked(player, m, ref ownRolled, contactAt);
+                    critical = RollDefaultCritical();
+                }
                 ownRolled = damageRoll.CompleteCriticalMultiplier(ownRolled, AreaRng(player), critical, criticalDoubleDamage);
                 if (exertedMore != 1) ownRolled = ownRolled.Scale(exertedMore);
                 long weaponMultiplier = (long)AttackCriticalMultiplier(player, playerStats)
@@ -5796,35 +5814,21 @@ public static partial class Game
                             bleedMore *= Math.Max(0, 1 + chilledMore / 100d);
                         if (bleedMore != 1) profile = profile with { Bleed = RepeatAilment(profile.Bleed, bleedMore) };
                     }
-                    var rolled = WithConditionalSupportDamageLocked(player, skillStats, !spell, m,
-                        GameEvents.WithOutgoingDamage(player, playerStats, m,
-                            damageRoll.RollBeforeCritical(contactHit, AreaRng(player), criticalDoubleDamage)),
-                        ProjectileWorldTime(player), immolateResolved: sweepSpider is not null);
-                    double targetHitMore = hex is null ? 1
-                        : Math.Max(0, 1 + Stat(global::Stat.HexblastHitDamagePlusPctFinalIfHexed) / 100d);
-                    if (targetHitMore != 1) rolled = rolled.Scale(targetHitMore);
-                    // Add an eligible Hallowing Flame's damage now, and remove that stack only on an accepted hit.
-                    var hallowingFlame = spell ? null : AddHallowingFlameDamageLocked(player, m, ref rolled, ProjectileWorldTime(player));
-                    if (attack)
-                        rolled = WithExertedAttackDamage(rolled, skillStats, cryExerted == true, otherWarcries, rallyingDamage,
-                            playerStats, ambush: retainedAttack?.AmbushExerted ?? criticalRoll.AmbushExerted);
-                    // The shared roll meets each target's current chance; reuse sweep-invariant crit terms while still
-                    // applying per-victim ground, blind, curse/mark, brittle, bleeding and full/low-life modifiers.
                     double at = ProjectileWorldTime(player);
                     bool meleeSkill = !spell && SkillsFor(player).IsMelee(gem.Effect);
-                    bool twiceCritical = false;
-                    if (!linkedSource && retainedAttack is { } source)
+                    bool RollSweepCritical(out bool twice)
                     {
-                        int capturedChance = TargetStateCriticalChance(player, m,
-                            CriticalChanceOn(player, id, source.CriticalChance, source.CriticalVsBlind, source.CriticalVsGround,
-                                applyTargetStateFactors: false),
-                            playerStats, skillStats, spell: false, includeFullLifeIncrease: true, at: at, targetId: id, melee: meleeSkill);
-                        critical = RollCriticalStrike(player, WeaponCriticalChanceOverride(capturedChance, weaponLocal),
-                                skillStats, attack: true, skillRoll: criticalRoll, playerStats: playerStats)
-                            && GameServer.Core.World.EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
-                    }
-                    else
-                    {
+                        twice = false;
+                        if (!linkedSource && retainedAttack is { } source)
+                        {
+                            int capturedChance = TargetStateCriticalChance(player, m,
+                                CriticalChanceOn(player, id, source.CriticalChance, source.CriticalVsBlind, source.CriticalVsGround,
+                                    applyTargetStateFactors: false),
+                                playerStats, skillStats, spell: false, includeFullLifeIncrease: true, at: at, targetId: id, melee: meleeSkill);
+                            return RollCriticalStrike(player, WeaponCriticalChanceOverride(capturedChance, weaponLocal),
+                                    skillStats, attack: true, skillRoll: criticalRoll, playerStats: playerStats)
+                                && GameServer.Core.World.EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                        }
                         if (hasElusiveCrit)
                         {
                             bool elusiveNow = ElusiveFactor(player) > 0;
@@ -5884,10 +5888,31 @@ public static partial class Game
                         criticalChance = TargetStateCriticalChance(player, m, criticalChance, playerStats, skillStats, spell, includeFullLifeIncrease: false,
                             at: at, targetId: id, melee: meleeSkill);
                         int targetChance = forceCritical || shatteringCritical ? 10_000 : fullLifeStrike.CriticalChance(criticalChance);
-                        critical = RollCriticalStrike(player, WeaponCriticalChanceOverride(targetChance, weaponLocal), out twiceCritical, skillStats,
+                        return RollCriticalStrike(player, WeaponCriticalChanceOverride(targetChance, weaponLocal), out twice, skillStats,
                                 attack: !spell, skillRoll: criticalRoll, playerStats: playerStats, forced: forceCritical || shatteringCritical)
                             && (spell || GameServer.Core.World.EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom));
                     }
+                    bool warBringerCrit = attack && PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats);
+                    bool twiceCritical = false;
+                    critical = warBringerCrit && RollSweepCritical(out twiceCritical);
+                    if (critical)
+                        contactHit = contactHit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(playerStats), keepPhysicalOrigin: true);
+                    var rolled = WithConditionalSupportDamageLocked(player, skillStats, !spell, m,
+                        GameEvents.WithOutgoingDamage(player, playerStats, m,
+                            damageRoll.RollBeforeCritical(contactHit, AreaRng(player), criticalDoubleDamage)),
+                        ProjectileWorldTime(player), immolateResolved: sweepSpider is not null);
+                    double targetHitMore = hex is null ? 1
+                        : Math.Max(0, 1 + Stat(global::Stat.HexblastHitDamagePlusPctFinalIfHexed) / 100d);
+                    if (targetHitMore != 1) rolled = rolled.Scale(targetHitMore);
+                    // Add an eligible Hallowing Flame's damage now, and remove that stack only on an accepted hit.
+                    var hallowingFlame = spell ? null : AddHallowingFlameDamageLocked(player, m, ref rolled, ProjectileWorldTime(player));
+                    if (attack)
+                        rolled = WithExertedAttackDamage(rolled, skillStats, cryExerted == true, otherWarcries, rallyingDamage,
+                            playerStats, ambush: retainedAttack?.AmbushExerted ?? criticalRoll.AmbushExerted);
+                    // The shared roll meets each target's current chance; reuse sweep-invariant crit terms while still
+                    // applying per-victim ground, blind, curse/mark, brittle, bleeding and full/low-life modifiers.
+                    if (!warBringerCrit)
+                        critical = RollSweepCritical(out twiceCritical);
                     rolled = damageRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage);
                     int sourceMultiplier = StunnedTargetCriticalMultiplier(m, CriticalMultiplierWithWeapon(
                         baseSourceMultiplier, m, weaponLocal), playerStats, skillStats, at);

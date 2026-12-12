@@ -75,6 +75,27 @@ public static partial class Game
             && ReferenceEquals(taunter.Area, viewer.Area) ? taunter : null;
     }
 
+    /// <summary>Base Taunt penalty (0.9× against non-taunt targets) stacked with Champion's Worthy Foe
+    /// (<c>taunted_enemies_damage_+%_final_vs_non_taunt_target</c>) when a player taunted the attacker.</summary>
+    internal static double TauntedDamageAgainstFactor(Player viewer, uint attackerId, SpawnedMonster source,
+        object? target, double now)
+    {
+        if (source.TauntedUntil > now && source.TauntingPlayerId is uint sourcePlayerId
+            && TauntingPlayer(viewer, sourcePlayerId) is { } taunter)
+        {
+            if (ReferenceEquals(target, taunter)) return 1;
+            int worthyFoePct = PlayerStat(taunter, Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget);
+            return .9 * Math.Max(0, 1 + worthyFoePct / 100.0);
+        }
+        if (DecoyTarget(source, now) is { } decoy)
+            return ReferenceEquals(target, decoy.Source) ? 1 : .9;
+        if (ActiveCompanionTaunter(viewer, source, now) is { } companion)
+            return ReferenceEquals(target, companion) ? 1 : .9;
+        if (ActiveMinionTaunter(viewer, attackerId, source, now) is { } minion)
+            return ReferenceEquals(target, minion) ? 1 : .9;
+        return 1;
+    }
+
     static void ClearPlayerTauntLocked(GameArea area, uint id, SpawnedMonster target, uint source)
     {
         if (target.TauntBuff != 0) area.Buffs.Clear(id, FlaskGrounds.TauntedBuffRow, source);

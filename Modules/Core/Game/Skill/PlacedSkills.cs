@@ -1624,7 +1624,16 @@ public static partial class Game
             }
             double targetMore = burningMorePct != 0 && BurningTarget(player, m, now)
                 ? Math.Max(0, 1 + burningMorePct / 100d) : 1;
-            var rolled = hitRolls.RollWithExtraRolls(profile.Hit.Scale(hitMore), AreaRng(player), extraRolls);
+            bool warBringerCrit = attack && PlayerHitDamage.HasCriticalPhysicalAttackRange(owner);
+            bool critical = false, twiceCritical = false;
+            var hitPacket = profile.Hit.Scale(hitMore);
+            if (warBringerCrit)
+            {
+                critical = Critical(id, m, out twiceCritical);
+                if (critical)
+                    hitPacket = hitPacket.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(owner), keepPhysicalOrigin: true);
+            }
+            var rolled = hitRolls.RollWithExtraRolls(hitPacket, AreaRng(player), extraRolls);
             if (fireTrap) rolled = GameEvents.WithOutgoingDamage(player, owner, m, rolled);
             rolled = WithConditionalSupportDamageLocked(player, placed.Own, !spell, m, rolled, now);
             if (targetMore != 1) rolled = rolled.Scale(targetMore);
@@ -1641,7 +1650,8 @@ public static partial class Game
                 rolled = rolled.Scale(Math.Max(0, 1 + GolemStat(placed.Own, Stat.HexblastHitDamagePlusPctFinalIfHexed) / 100d));
             DamagePacket mitigated;
             int damage;
-            bool critical = Critical(id, m, out bool twiceCritical);
+            if (!warBringerCrit)
+                critical = Critical(id, m, out twiceCritical);
             rolled = hitRolls.Against(m, now).ForCriticalStrike(critical, owner, placed.Own).ApplyDamageMultiplier(rolled, AreaRng(player));
             HitTakenRules takenRules;
             if (resolveHit)
@@ -1712,7 +1722,8 @@ public static partial class Game
             if (!m.Dead && profile.Ignite.Max > 0)
             {
                 var ignite = RepeatAilment(profile.Ignite, targetAilmentMore * igniteMore);
-                foreach (var packet in IgniteOnHitLocked(player, id, m, ignite, critical, now, playerIgnite: false) ?? [])
+                foreach (var packet in IgniteOnHitLocked(player, id, m, ignite, critical, now, default(AttackAilmentGains),
+                    out _, playerIgnite: false, playerStats: playerStats, slayerDamage: true) ?? [])
                     player.Minions.OutputQueue.Add(new(packet, "trap/mine ignite", id, m));
             }
             bool physicalBleedHit = rolled[DamageType.Physical].Max > 0;
@@ -1720,7 +1731,8 @@ public static partial class Game
             {
                 var bleed = RepeatAilment(profile.Bleed, targetAilmentMore);
                 foreach (var packet in BleedOnHitLocked(player, id, m, bleed, critical, now, reflect: false,
-                    playerOwned: false, physicalHit: physicalBleedHit, attackHit: true) ?? [])
+                    playerOwned: false, playerStats: playerStats, physicalHit: physicalBleedHit, attackHit: true,
+                    slayerDamage: true) ?? [])
                     player.Minions.OutputQueue.Add(new(packet, "trap/mine bleed", id, m));
             }
             if (hex is not null)

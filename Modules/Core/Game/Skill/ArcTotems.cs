@@ -234,7 +234,8 @@ public static partial class Game
                     decay: new(totem ? DecayActor.Totem : mine ? DecayActor.Mine : DecayActor.Trap,
                         totem ? emitter : 0, More: more));
                 if ((crit ? ignite.CriticalMax : ignite.Max) > 0)
-                    foreach (var packet in IgniteOnHitLocked(player, id, m, RepeatAilment(ignite, more), crit, now, playerIgnite: false) ?? [])
+                    foreach (var packet in IgniteOnHitLocked(player, id, m, RepeatAilment(ignite, more), crit, now,
+                        default(AttackAilmentGains), out _, playerIgnite: false, playerStats: caster, slayerDamage: true) ?? [])
                         session.World(id, packet);
             }
             WriteSpellProxyHit(session, emitter, sequence, id, m, from, now, mitigated, damage, crit, accepted.Life);

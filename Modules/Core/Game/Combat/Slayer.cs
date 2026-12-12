@@ -96,6 +96,14 @@ public static class Slayer
         (uniqueTarget ? Math.Max(0, 1 + get(MoreVsUnique) / 100.0) : 1)
         * (get(HaveKilledRecently) != 0 ? Math.Max(0, 1 + get(MoreIfKilledRecently) / 100.0) : 1);
 
+    /// <summary>Bane of Legends' outgoing multiplier from pre-resolved player stats (falling back to live stats),
+    /// matching hits so player ailments scale identically without double-multiplying.</summary>
+    public static double OutgoingDamageMore(Player player, IReadOnlyDictionary<uint, int>? playerStats, SpawnedMonster target)
+    {
+        var resolved = playerStats ?? Game.PlayerStatValues(player);
+        return DamageMore(key => resolved.GetValueOrDefault(key), target.Rarity == MonsterRarity.Unique);
+    }
+
     public sealed class State
     {
         public readonly Queue<double> Kills = new();
@@ -196,9 +204,9 @@ public static class Slayer
             state.Kills.Clear();
         }
         int killed = state.KilledWithin(now), areaPerKill = Raw(player, AreaPerEnemyKilled);
-        bool readsKills = areaPerKill != 0 || Raw(player, MoreIfKilledRecently) != 0;
-        if (!readsKills) killed = 0;
         var currentStats = PlayerStatValues(player);
+        bool readsKills = areaPerKill != 0 || currentStats.GetValueOrDefault(MoreIfKilledRecently) != 0;
+        if (!readsKills) killed = 0;
         bool otherNearby = OtherNearbyReaders.Any(n => currentStats.GetValueOrDefault(n) != 0);
         bool otherKills = OtherKillReaders.Any(n => Raw(player, n) != 0);
         int nearby = 0, close = 0, critPerEnemy = Raw(player, CritPerNearbyEnemy);

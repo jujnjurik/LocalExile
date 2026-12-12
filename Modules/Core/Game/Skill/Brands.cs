@@ -1993,7 +1993,9 @@ public static partial class Game
             {
                 if (ailmentMore != 1.0)
                     ignite = ignite.ScaleDamage(ailmentMore);
-                foreach (var packet in IgniteOnHitLocked(player, monsterId, m, ignite, critical, now, playerIgnite: placement is null) ?? [])
+                foreach (var packet in IgniteOnHitLocked(player, monsterId, m, ignite, critical, now,
+                    default(AttackAilmentGains), out _, playerIgnite: placement is null, playerStats: playerStats,
+                    slayerDamage: true) ?? [])
                     player.Minions.OutputQueue.Add(new(packet, $"{label} ignite", monsterId, m));
             }
         }

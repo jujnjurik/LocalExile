@@ -164,7 +164,8 @@ public static partial class Game
     internal static List<byte[]>? BleedOnHitLocked(Player player, uint id, SpawnedMonster target,
         MonsterIgnites.Settings settings, bool critical, double now, bool reflect, bool playerOwned,
         IReadOnlyDictionary<uint, int>? playerStats = null, IReadOnlyDictionary<uint, int>? skillStats = null,
-        bool? cursedBeforeHit = null, bool physicalHit = true, bool attackHit = false, bool exerted = false)
+        bool? cursedBeforeHit = null, bool physicalHit = true, bool attackHit = false, bool exerted = false,
+        bool? slayerDamage = null)
     {
         if (target.Invulnerable || LabyrinthTrials.BleedingBuffRow is not ushort row) return null;
         // Elemental Overload: the ailment is not from a critical strike, so it rolls the hit's chance and aggravate.
@@ -194,6 +195,11 @@ public static partial class Game
             + extraChance + target.Effects[Stat.ReceiveBleedingChancePctWhenHitByAttack]);
         if (!RandomRolls.Chance(chance, 100, player.IgniteRandom)) return null;
         var e = target.Mods.Effects;
+        if (slayerDamage ?? playerOwned)
+        {
+            double slayerMore = Slayer.OutgoingDamageMore(player, playerStats, target);
+            if (slayerMore != 1) settings = settings.ScaleDamage(slayerMore);
+        }
         if (!target.Bleeds.TryApply(settings with { Chance = 100 }, critical, now, e[Stat.AvoidBleedPct] + e[Stat.BaseAvoidBleedPct],
                 e[Stat.ImmuneToBleeding] != 0 || e[Stat.CannotGainBleeding] != 0 || e[Stat.BaseCannotGainBleeding] != 0,
                 player.IgniteRandom, out double perSecond)) return null;

@@ -262,19 +262,36 @@ public sealed class DamagePacket
 
     public DamagePacket ScalePhysicalOrigin(double factor) => ScalePhysicalOrigin(new DamageRange(factor, factor));
 
-    public DamagePacket ScalePhysicalOrigin(DamageRange factors)
+    public DamagePacket ScalePhysicalOrigin(DamageRange factors) => ScalePhysicalOrigin(factors, keepPhysicalOrigin: false);
+
+    public DamagePacket ScalePhysicalOrigin(DamageRange factors, bool keepPhysicalOrigin)
     {
         if (_physicalOrigin is not { } physical || factors == new DamageRange(1, 1)) return this;
         var ranges = new DamageRange[5];
-        double minChange = Math.Max(0, factors.Min) - 1, maxChange = Math.Max(0, factors.Max) - 1;
-        DamageRange ScaleShare(DamageRange total, DamageRange share) => new DamageRange(
-            total.Min + share.Min * minChange, total.Max + share.Max * maxChange).Normalized.NonNegative;
+        double minFactor = Math.Max(0, factors.Min), maxFactor = Math.Max(0, factors.Max);
+        var nextOrigin = keepPhysicalOrigin ? new DamageRange[physical.Length] : null;
+        DamageRange ScaleShare(DamageRange total, DamageRange share, out DamageRange scaledShare)
+        {
+            double scaledMin = share.Min * minFactor;
+            double scaledMax = Math.Max(scaledMin, share.Max * maxFactor);
+            scaledShare = new DamageRange(scaledMin, scaledMax).NonNegative;
+            return new DamageRange(
+                total.Min + (scaledShare.Min - share.Min),
+                total.Max + (scaledShare.Max - share.Max)).Normalized.NonNegative;
+        }
         for (int i = 0; i < ranges.Length; i++)
-            ranges[i] = ScaleShare(_ranges[i], physical[i]);
+        {
+            ranges[i] = ScaleShare(_ranges[i], physical[i], out var scaledShare);
+            if (nextOrigin is not null) nextOrigin[i] = scaledShare;
+        }
         var pending = PendingChaosGain;
-        if (physical.Length > PendingPhysicalSlot)
-            pending = ScaleShare(pending, physical[PendingPhysicalSlot]);
-        return With(ranges, null, pending);
+        var pendingPhysical = physical.Length > PendingPhysicalSlot ? physical[PendingPhysicalSlot] : default;
+        if (!pendingPhysical.IsZero)
+        {
+            pending = ScaleShare(pending, pendingPhysical, out var scaledPendingPhysical);
+            pendingPhysical = scaledPendingPhysical;
+        }
+        return nextOrigin is null ? With(ranges, null, pending) : With(ranges, nextOrigin, pending, pendingPhysical);
     }
 
     /// <summary>Apply an increased/more multiplier to every type: <c>(1 + increased / 100) × more</c>.</summary>

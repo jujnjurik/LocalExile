@@ -124,7 +124,8 @@ public static partial class Game
         var rolled = MonsterModHit(source, MonsterTemporaryHit(source, attack.Damage, random).Roll(random),
             body.Life, body.MaxLife, random, out bool critical, now: now,
             cannotCrit: MonsterAttackCannotCrit(player, source, attack), baseCritPermyriad: baseCrit)
-            .Scale(SappedDamageFactor(source, now) * source.Ailments.ChillDamageDealtFactor(now));
+            .Scale(SappedDamageFactor(source, now) * source.Ailments.ChillDamageDealtFactor(now)
+                * TauntedDamageAgainstFactor(player, attacker, source, effigy, now));
         var taken = DamageModel.Mitigate(rolled, type =>
             MonsterHitResistance(body, type, default, now) with { Penetration = Math.Max(0, MonsterPenetration(source.Effects, type)) });
         taken = taken.Scale(MonsterDamageTaken(body, spell, now, hit: true));

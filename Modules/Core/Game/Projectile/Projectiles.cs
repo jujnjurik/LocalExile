@@ -1293,6 +1293,29 @@ public static partial class Game
                 shotExertWarcries, player, shot.SkillStats).ForWeapon(shot.WeaponLocal).Against(target, at);
             damageRoll = WithAilmentDoubleDamage(damageRoll, Player.Id, target, at, player);
             long criticalDoubleDamage = HitRollModifiers.CriticalDoubleDamageOf(player, shot.SkillStats);
+            var weaponLocal = shot.WeaponAttack ? shot.WeaponLocal : null;
+            bool RollProjectileCritical(out bool twice)
+            {
+                bool secondForm = contact.Projectile.Form > 0;
+                int chance = ProjectileContactCriticalChance(Player, target, contact.Target.Id, contact.Projectile.Distance,
+                    contact.IsArea, secondForm, shot, player, at);
+                if (player.GetValueOrDefault(Stat.PiercingProjectilesCriticalStrikeChancePlusPct) is int pierceCrit and not 0
+                    && !contact.Projectile.Profile.CannotPierce && !contact.Projectile.Profile.StopOnEnemy
+                    // Only a target this contact pierces: an earlier pierce does not make the next target a pierced one.
+                    && (contact.Projectile.PiercesRemaining != 0
+                        || contact.Projectile.Phase > 0 && contact.Projectile.Profile.PierceAllOnReturn
+                        || contact.Projectile.Use.TargetPierce?.Invoke(contact.Target) == true
+                        || (contact.Projectile.Profile.PierceAllNearbyDistance > 0 && contact.Projectile.Distance <= contact.Projectile.Profile.PierceAllNearbyDistance)))
+                    chance = (int)Math.Clamp((long)Math.Round(chance * Math.Max(0, 1 + pierceCrit / 100.0)), 0, 10000);
+                // Base chance/multiplier belong to release; conditional owner state is read at this contact.
+                return RollCriticalStrike(Player, WeaponCriticalChanceOverride(chance, weaponLocal), out twice, shot.SkillStats, attack: !shot.Spell, skillRoll: shot.CriticalRoll, playerStats: player)
+                    && (shot.Spell || EvasionEntropy.ConfirmsCritical(hitChance, Player.AttackAccuracyRandom));
+            }
+            bool warBringerCrit = !shot.Spell && !shot.SecondaryHit && PlayerHitDamage.HasCriticalPhysicalAttackRange(player);
+            bool twiceCritical = false;
+            bool critical = warBringerCrit && RollProjectileCritical(out twiceCritical);
+            if (critical)
+                packet = packet.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(player), keepPhysicalOrigin: true);
             var rolled = WithConditionalSupportDamageLocked(Player, shot.SkillStats, !shot.Spell, target,
                 GameEvents.WithOutgoingDamage(Player, player, target,
                     damageRoll.RollBeforeCritical(packet, random, criticalDoubleDamage)), at,
@@ -1302,22 +1325,9 @@ public static partial class Game
             if (exertedAttack)
                 rolled = WithExertedAttackDamage(rolled, shot.SkillStats, shot.IntimidatingCryExerted, shot.OtherWarcryExertions,
                     shot.RallyingDamage, player, ambush: shot.CriticalRoll?.AmbushExerted == true);
-            bool secondForm = contact.Projectile.Form > 0;
-            var formCrit = secondForm ? shot.SecondFormOptions : null;
-            int chance = ProjectileContactCriticalChance(Player, target, contact.Target.Id, contact.Projectile.Distance,
-                contact.IsArea, secondForm, shot, player, at);
-            if (player.GetValueOrDefault(Stat.PiercingProjectilesCriticalStrikeChancePlusPct) is int pierceCrit and not 0
-                && !contact.Projectile.Profile.CannotPierce && !contact.Projectile.Profile.StopOnEnemy
-                // Only a target this contact pierces: an earlier pierce does not make the next target a pierced one.
-                && (contact.Projectile.PiercesRemaining != 0
-                    || contact.Projectile.Phase > 0 && contact.Projectile.Profile.PierceAllOnReturn
-                    || contact.Projectile.Use.TargetPierce?.Invoke(contact.Target) == true
-                    || (contact.Projectile.Profile.PierceAllNearbyDistance > 0 && contact.Projectile.Distance <= contact.Projectile.Profile.PierceAllNearbyDistance)))
-                chance = (int)Math.Clamp((long)Math.Round(chance * Math.Max(0, 1 + pierceCrit / 100.0)), 0, 10000);
-            // Base chance/multiplier belong to release; conditional owner state is read at this contact.
-            var weaponLocal = shot.WeaponAttack ? shot.WeaponLocal : null;
-            bool critical = RollCriticalStrike(Player, WeaponCriticalChanceOverride(chance, weaponLocal), out bool twiceCritical, shot.SkillStats, attack: !shot.Spell, skillRoll: shot.CriticalRoll, playerStats: player)
-                && (shot.Spell || EvasionEntropy.ConfirmsCritical(hitChance, Player.AttackAccuracyRandom));
+            var formCrit = contact.Projectile.Form > 0 ? shot.SecondFormOptions : null;
+            if (!warBringerCrit)
+                critical = RollProjectileCritical(out twiceCritical);
             rolled = damageRoll.CompleteCriticalMultiplier(rolled, random, critical, criticalDoubleDamage);
             int criticalMultiplier = formCrit?.MultiplierPlus is int bonus and not 0
                 ? ActorScale.Saturate((long)shot.CriticalMultiplier + bonus) : shot.CriticalMultiplier;
@@ -1512,7 +1522,8 @@ public static partial class Game
                 IgniteOnHitLocked(this, contact.Target.Id, target, shot.Ignite, critical, at,
                     playerIgnite: shot.ActualCaster is null,
                     attackGains: AttackAilmentGains.Capture(player, shot.ActualCaster is null && !shot.Spell),
-                    ownIgnite: ownHit, playerStats: player, skillStats: shot.SkillStats, cursedBeforeHit: preCursed);
+                    ownIgnite: ownHit, playerStats: player, skillStats: shot.SkillStats, cursedBeforeHit: preCursed,
+                    slayerDamage: playerAilmentOwned);
             bool physicalBleedHit = rolled[DamageType.Physical].Max > 0;
             if (!immune && hit.Value.Life > 0 && (physicalBleedHit
                     || !shot.Spell && CanAggravateBleed(shot.Bleed, target, at, attackHit: shot.DirectAttackContact)))

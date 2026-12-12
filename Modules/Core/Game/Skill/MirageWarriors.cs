@@ -831,15 +831,28 @@ public static partial class Game
                         ? hitPacket : WeaponHit(hitInputs, offHitInputs, addedPhysical);
                     if (damageMore != 1) contactHit = contactHit.Scale(damageMore);
                     var targetRoll = damageRoll.Against(m, now);
+                    bool RollMirageCritical()
+                    {
+                        int critChance = CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
+                            SupportedCriticalChanceVsBlinded(player, skillId, release: false, null),
+                            SupportedCriticalChanceVsGround(player, skillId, release: false, null));
+                        return RollCriticalStrike(player, fullLifeStrike.CriticalChance(critChance), skillStats,
+                            attack: true, skillRoll: criticalRoll, playerStats: playerStats)
+                            && EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                    }
+                    bool warBringerCrit = PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats);
+                    bool critical = false;
+                    if (warBringerCrit)
+                    {
+                        critical = RollMirageCritical();
+                        if (critical)
+                            contactHit = contactHit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(playerStats), keepPhysicalOrigin: true);
+                    }
                     var rolled = WithConditionalSupportDamageLocked(player, skillStats, attack: true, m,
                         GameEvents.WithOutgoingDamage(player, playerStats, m,
                             targetRoll.RollBeforeCritical(contactHit, AreaRng(player), criticalDoubleDamage)), now);
-                    int critChance = CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
-                        SupportedCriticalChanceVsBlinded(player, skillId, release: false, null),
-                        SupportedCriticalChanceVsGround(player, skillId, release: false, null));
-                    bool critical = RollCriticalStrike(player, fullLifeStrike.CriticalChance(critChance), skillStats,
-                        attack: true, skillRoll: criticalRoll, playerStats: playerStats)
-                        && EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                    if (!warBringerCrit)
+                        critical = RollMirageCritical();
                     rolled = targetRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage);
                     int sourceMultiplier = CriticalMultiplierWithWeapon(critMult, m, local);
                     int multiplier = CriticalMultiplierOn(m, sourceMultiplier, now, playerStats, skillStats);

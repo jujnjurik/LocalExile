@@ -347,10 +347,7 @@ public static partial class Game
         var off = OffhandWeaponFor(player);
         DamagePacket swing;
         if (hand == AttackHand.Both && off is not null)
-        {
-            swing = Scaled(hit(null), mainMore);
-            foreach (var (type, range) in hit(off).Components) swing = swing.Add(type, range);
-        }
+            swing = Scaled(hit(null), mainMore).Add(hit(off));
         else swing = hand == AttackHand.Off && off is not null ? hit(off) : Scaled(hit(null), mainMore);
         return Scaled(swing, dualMore);
 

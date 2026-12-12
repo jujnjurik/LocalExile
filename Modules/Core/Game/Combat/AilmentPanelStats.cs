@@ -269,6 +269,8 @@ public static class AilmentPanelStats
             attackLightning = attack ? get(Stat.LightningDamageWithAttackSkillsPlusPct) : 0;
         int ryslathaMin = context.Attack ? get(Stat.UniqueRyuslathasClutchesMinimumPhysicalAttackDamagePlusPctFinal) : 0;
         int ryslathaMax = context.Attack ? get(Stat.UniqueRyuslathasClutchesMaximumPhysicalAttackDamagePlusPctFinal) : 0;
+        int warBringerMin = critical && context.Attack ? get(Stat.BerserkerMinimumPhysicalAttackDamageOnCritPlusPctFinal) : 0;
+        int warBringerMax = critical && context.Attack ? get(Stat.BerserkerMaximumPhysicalAttackDamageOnCritPlusPctFinal) : 0;
         double min = 0, max = 0;
         foreach (var path in paths)
         {
@@ -312,6 +314,12 @@ public static class AilmentPanelStats
             {
                 pathMin *= Math.Max(0, 100d + ryslathaMin) / 100d;
                 pathMax *= Math.Max(0, 100d + ryslathaMax) / 100d;
+                pathMax = Math.Max(pathMin, pathMax);
+            }
+            if ((warBringerMin != 0 || warBringerMax != 0) && (path.History & DamageTypeHistory.Physical) != 0)
+            {
+                pathMin *= Math.Max(0, 100d + warBringerMin) / 100d;
+                pathMax *= Math.Max(0, 100d + warBringerMax) / 100d;
                 pathMax = Math.Max(pathMin, pathMax);
             }
             min += pathMin * factor;

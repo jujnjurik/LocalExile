@@ -1143,18 +1143,31 @@ public static partial class Game
                 contactHit = damageContext.Hit(SupportedHitFrom(hitInputs, suppress: false, addedPhysical: addedPhysical));
                 if (damageMore != 1) contactHit = contactHit.Scale(damageMore);
             }
+            uint lifeBefore = m.Life;
+            bool RollTotemCritical(out bool twice)
+            {
+                int chance = CriticalChanceOn(player, id,
+                    SupportedCriticalChanceFor(player, totem.SkillId, release: false, extraIncrease: extraCriticalIncrease),
+                    SupportedCriticalChanceVsBlinded(player, totem.SkillId, false), SupportedCriticalChanceVsGround(player, totem.SkillId, false));
+                return RollCriticalStrike(player, chance, out twice, skill.Stats, attack, skillRoll: criticalRoll, playerStats: caster)
+                    && (!attack || EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom));
+            }
+            bool warBringerCrit = attack && PlayerHitDamage.HasCriticalPhysicalAttackRange(caster);
+            bool crit = false, twiceCritical = false;
+            if (warBringerCrit)
+            {
+                crit = RollTotemCritical(out twiceCritical);
+                if (crit)
+                    contactHit = contactHit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(caster), keepPhysicalOrigin: true);
+            }
             var rolled = WithConditionalSupportDamageLocked(player, skill.Stats, attack, m,
                 GameEvents.WithOutgoingDamage(player, caster, m, hitRolls.RollWithExtraRolls(contactHit, AreaRng(player), 0)), now);
             if (shockConduit) rolled = rolled.Scale(ConduitHitMore(conduitShock, conduitHitPct));
             var hex = hexblast ? HexblastHex(m, now) : null;
             if (hex is not null)
                 rolled = rolled.Scale(Math.Max(0, 1 + skill.Stats.GetValueOrDefault(Stat.HexblastHitDamagePlusPctFinalIfHexed) / 100d));
-            uint lifeBefore = m.Life;
-            int chance = CriticalChanceOn(player, id,
-                SupportedCriticalChanceFor(player, totem.SkillId, release: false, extraIncrease: extraCriticalIncrease),
-                SupportedCriticalChanceVsBlinded(player, totem.SkillId, false), SupportedCriticalChanceVsGround(player, totem.SkillId, false));
-            bool crit = RollCriticalStrike(player, chance, out bool twiceCritical, skill.Stats, attack, skillRoll: criticalRoll, playerStats: caster)
-                && (!attack || EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom));
+            if (!warBringerCrit)
+                crit = RollTotemCritical(out twiceCritical);
             rolled = hitRolls.Against(m, now).ForCriticalStrike(crit, caster, skill.Stats).ApplyDamageMultiplier(rolled, AreaRng(player));
             var (damage, _, mitigated, takenRules) = ResolveMonsterHit(m, rolled, crit, attack, now, resistance,
                 PenetrationAgainst(player, id, now, penetration),
@@ -1205,7 +1218,8 @@ public static partial class Game
                     : ignite;
                 if ((crit ? hitIgnite.CriticalMax : hitIgnite.Max) > 0)
                     foreach (var packet in IgniteOnHitLocked(player, id, m, RepeatAilment(hitIgnite, ailmentMore),
-                        crit, now, playerIgnite: false) ?? [])
+                        crit, now, default(AttackAilmentGains), out _, playerIgnite: false, playerStats: caster,
+                        slayerDamage: true) ?? [])
                         session.World(id, packet);
                 if (attack && rolled[GameServer.Core.World.DamageType.Physical].Max > 0)
                     foreach (var packet in BleedOnHitLocked(player, id, m, RepeatAilment(bleed, ailmentMore), crit, now) ?? [])
