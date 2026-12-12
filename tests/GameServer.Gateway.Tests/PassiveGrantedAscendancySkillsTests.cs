@@ -180,8 +180,15 @@ internal sealed class PassiveGrantedAscendancySkillsTests
         Assert.True(Game.RecordUnboundFuryLocked(player, Game.UnboundFuryAilment.Shock, now: 20.1));
         Assert.True(Game.RecordUnboundFuryLocked(player, Game.UnboundFuryAilment.Ignite, now: 20.1));
         Assert.True(Game.RecordUnboundFuryLocked(player, Game.UnboundFuryAilment.Freeze, now: 20.2));
+        // UnboundFuryCooldown hook overrides the per-ailment cooldown (e.g. 0.1s) when subscribed.
+        using (Game.UnboundFuryCooldown.Add("Game", (p, _, original) => ReferenceEquals(p, player) ? 0.1 : original))
+        {
+            Assert.True(Game.RecordUnboundFuryLocked(player, Game.UnboundFuryAilment.Chill, now: 21.0));
+            Assert.False(Game.RecordUnboundFuryLocked(player, Game.UnboundFuryAilment.Chill, now: 21.05));
+            Assert.True(Game.RecordUnboundFuryLocked(player, Game.UnboundFuryAilment.Chill, now: 21.1));
+        }
         var unbound = Game.UnboundAvatarStatus(player);
-        Assert.Equal(4, unbound.Charges);
+        Assert.Equal(6, unbound.Charges);
 
         // Reach 100 Unbound Fury and activate Unbound (fixed 10s duration, +100% more elemental damage, always freeze/shock/ignite).
         unbound.Charges = 100;

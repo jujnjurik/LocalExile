@@ -23,6 +23,10 @@ public static partial class Game
     public const int DefaultMaxUnboundFury = 100;
     public const double DefaultUnboundDurationSeconds = 10.0;
 
+    /// <summary>Optional hook overriding the per-ailment cooldown (seconds, default <see cref="UnboundFuryAilmentCooldownSeconds"/>)
+    /// after gaining an Unbound Fury charge.</summary>
+    public static readonly GameEvent<Func<Player, UnboundFuryAilment, double, double>> UnboundFuryCooldown = new();
+
     public enum UnboundFuryAilment
     {
         Chill = 0,
@@ -369,10 +373,25 @@ public static partial class Game
         if (slot < 0 || slot >= state.AilmentReadyAt.Length) return false;
         if (now < state.AilmentReadyAt[slot] - 1e-9) return false;
 
-        state.AilmentReadyAt[slot] = now + UnboundFuryAilmentCooldownSeconds;
+        double cooldown = UnboundFuryCooldown.Any
+            ? ResolveUnboundFuryCooldown(player, ailment)
+            : UnboundFuryAilmentCooldownSeconds;
+        state.AilmentReadyAt[slot] = now + cooldown;
         state.Charges = Math.Min(state.MaxCharges, state.Charges + 1);
         PresentUnboundBuffsLocked(player, state, now);
         return true;
+    }
+
+    static double ResolveUnboundFuryCooldown(Player player, UnboundFuryAilment ailment)
+    {
+        double cooldown = UnboundFuryAilmentCooldownSeconds;
+        foreach (var (owner, run) in UnboundFuryCooldown.Subscribers(player))
+            GameEventOwners.Guard(owner, nameof(UnboundFuryCooldown), () =>
+            {
+                double next = run(player, ailment, cooldown);
+                if (double.IsFinite(next) && next >= 0) cooldown = next;
+            });
+        return cooldown;
     }
 
     /// <summary>
