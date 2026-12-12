@@ -712,7 +712,7 @@ public static class StatConditions
         ("frozen_enemy", FrozeEnemy, false), ("enemy_frozen", FrozeEnemy, false),
         ("shocked", ShockedEnemy, false), ("ignited_an_enemy", IgnitedEnemy, false),
         ("enemy_chilled", ChilledEnemy, false), ("enemy_shocked", ShockedEnemy, false), ("enemy_ignited", IgnitedEnemy, false),
-        ("placed_trap_or_mine", PlacedTrapOrMine, false),
+        ("placed_trap_or_mine", PlacedTrapOrMine, false), ("placed_trap", PlacedTrap, false),
         ("gained_frenzy_charge", GainedFrenzyCharge, false), ("gained_power_charge", GainedPowerCharge, false),
         ("gained_endurance_charge", GainedEnduranceCharge, false),
         ("used_a_skill", UsedSkill, false), ("spent_mana", SpentMana, false), ("spent_life", SpentLife, false),
@@ -765,7 +765,7 @@ public static class StatConditions
         GainedEnduranceCharge = "gained_endurance_charge",
         BlockedAttack = "blocked_attack", BlockedSpell = "blocked_spell", ShockedEnemy = "shocked_enemy", IgnitedEnemy = "ignited_enemy";
     public const string ChilledEnemy = "chilled_enemy", PlacedTrapOrMine = "placed_trap_or_mine",
-        TriggeredTrap = "triggered_trap";
+        PlacedTrap = "placed_trap", TriggeredTrap = "triggered_trap";
 
     /// <summary>
     /// The condition of one stat id against one subject.
