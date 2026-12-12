@@ -20,24 +20,46 @@ public sealed class SlayerNodesTests
     [Fact]
     public void Slayer_nodes_follow_their_stats_and_the_clients_caps()
     {
-        // Overwhelm: min(100, X x nearby), unbounded below (client 0x14276e1f0).
+        // Overwhelm: min(10 * X, X x nearby), unbounded below (client 0x14276e1f0).
         Assert.Equal(0, Slayer.CritMultiplierFromNearby(With((Slayer.CritPerNearbyEnemy, 10))));
         Assert.Equal(70, Slayer.CritMultiplierFromNearby(With((Slayer.CritPerNearbyEnemy, 10), (Slayer.NearbyEnemies, 7))));
         Assert.Equal(100, Slayer.CritMultiplierFromNearby(With((Slayer.CritPerNearbyEnemy, 10), (Slayer.NearbyEnemies, 15))));
+        Assert.Equal(105, Slayer.CritMultiplierFromNearby(With((Slayer.CritPerNearbyEnemy, 15), (Slayer.NearbyEnemies, 7))));
+        Assert.Equal(150, Slayer.CritMultiplierFromNearby(With((Slayer.CritPerNearbyEnemy, 15), (Slayer.NearbyEnemies, 10))));
+        Assert.Equal(150, Slayer.CritMultiplierFromNearby(With((Slayer.CritPerNearbyEnemy, 15), (Slayer.NearbyEnemies, 15))));
         Assert.Equal(-30, Slayer.CritMultiplierFromNearby(With((Slayer.CritPerNearbyEnemy, -10), (Slayer.NearbyEnemies, 3))));
         // ... and it reaches both the attack and the spell multiplier of the pools.
         var bonus = Game.PassiveBonus(Keyed((Slayer.CritPerNearbyEnemy, 10), (Slayer.NearbyEnemies, 4)), new WeaponProfile(),
             AttributeModifiers.FromWide(_ => 0));
         Assert.Equal(40, bonus.CriticalStrikeMultiplier);
         Assert.Equal(40, bonus.SpellCriticalStrikeMultiplier);
+        var scaledBonus = Game.PassiveBonus(Keyed((Slayer.CritPerNearbyEnemy, 15), (Slayer.NearbyEnemies, 12)), new WeaponProfile(),
+            AttributeModifiers.FromWide(_ => 0));
+        Assert.Equal(150, scaledBonus.CriticalStrikeMultiplier);
+        Assert.Equal(150, scaledBonus.SpellCriticalStrikeMultiplier);
 
-        // Impact: min(50, X x killed recently) (client 0x14274c820).
+        // Impact: min(10 * X, X x killed recently) (client 0x14274c820).
         Assert.Equal(15, Slayer.AreaFromKills(With((Slayer.AreaPerEnemyKilled, 5), (Slayer.EnemiesKilledRecently, 3))));
         Assert.Equal(50, Slayer.AreaFromKills(With((Slayer.AreaPerEnemyKilled, 5), (Slayer.EnemiesKilledRecently, 40))));
+        Assert.Equal(30, Slayer.AreaFromKills(With((Slayer.AreaPerEnemyKilled, 10), (Slayer.EnemiesKilledRecently, 3))));
+        Assert.Equal(100, Slayer.AreaFromKills(With((Slayer.AreaPerEnemyKilled, 10), (Slayer.EnemiesKilledRecently, 10))));
+        Assert.Equal(100, Slayer.AreaFromKills(With((Slayer.AreaPerEnemyKilled, 10), (Slayer.EnemiesKilledRecently, 15))));
         // The tick's counts stop where the capped products do, so a count past the cap resends nothing.
         Assert.Equal(10, Slayer.UpToCap(15, 10, 100));
+        Assert.Equal(10, Slayer.UpToCap(15, 15, (int)Slayer.CritMultiplierCap(15)));
+        Assert.Equal(10, Slayer.UpToCap(15, 10, (int)Slayer.KillAreaCap(10)));
+        Assert.Equal(StatConditions.State.None, StatConditions.Of("slayer_area_of_effect_+%_per_enemy_killed_recently_up_to_50%",
+            new StatConditions.Subject { Amounts = new Dictionary<string, long> { [StatConditions.KilledEnemy] = 10 } }));
+        Assert.Equal(5, Game.FoldPassiveConditions(new Dictionary<uint, int> { [Slayer.AreaPerEnemyKilled] = 5 },
+            new StatConditions.Subject { Amounts = new Dictionary<string, long> { [StatConditions.KilledEnemy] = 0 } })
+            .GetValueOrDefault(Slayer.AreaPerEnemyKilled));
+        Assert.Equal(10, Game.FoldPassiveConditions(new Dictionary<uint, int> { [Slayer.AreaPerEnemyKilled] = 10 },
+            new StatConditions.Subject { Amounts = new Dictionary<string, long> { [StatConditions.KilledEnemy] = 10 } })
+            .GetValueOrDefault(Slayer.AreaPerEnemyKilled));
         Assert.Equal(7, Slayer.UpToCap(7, 10, 100));
         Assert.Equal(17, Slayer.UpToCap(40, 3, 50));
+        Assert.True(Slayer.NearbyEffectsChanged(9, 10, 15, Keyed()));
+        Assert.False(Slayer.NearbyEffectsChanged(10, 11, 15, Keyed()));
         var solaris = Keyed((Stat.PhysicalDamageReductionPctIfOnlyOneEnemyNearby, 6));
         Assert.False(Slayer.NearbyEffectsChanged(0, 12, 0, solaris));
         Assert.True(Slayer.NearbyEffectsChanged(2, 1, 0, solaris));

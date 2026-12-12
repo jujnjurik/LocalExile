@@ -33,29 +33,41 @@ public static class Slayer
     // values in 0x1c1), CancelOnDeath. Headsman was once called Bane of Legends.
     const ushort MovementBuffRow = 1341, AttackSpeedBuffRow = 1342;
 
-    /// <summary>Overwhelm's crit multiplier: +X per nearby enemy, the product capped at +100 (client 0x14276e1f0:
-    /// <c>min(100, S[26a6] × S[18a1])</c>, no lower bound).</summary>
-    public static long CritMultiplierFromNearby(Func<uint, int> get) =>
-        Math.Min(100, (long)get(CritPerNearbyEnemy) * get(NearbyEnemies));
+    /// <summary>Overwhelm's crit multiplier cap: +10 per nearby enemy in retail (100), scaled by 10 enemies when positive.</summary>
+    public static long CritMultiplierCap(int perEnemy) => perEnemy > 0 ? 10L * perEnemy : 100L;
 
-    /// <summary>Impact's increased area: X per enemy killed recently, the product capped at 50 (client 0x14274c820,
-    /// RE area-increased-terms §4: <c>min(50, S[26a2] × S[1f22])</c>).</summary>
-    public static long AreaFromKills(Func<uint, int> get) =>
-        Math.Min(50, (long)get(AreaPerEnemyKilled) * get(EnemiesKilledRecently));
+    /// <summary>Overwhelm's crit multiplier: +X per nearby enemy, the product capped at 10 × perEnemy (100 in retail;
+    /// client 0x14276e1f0: <c>min(100, S[26a6] × S[18a1])</c>, no lower bound).</summary>
+    public static long CritMultiplierFromNearby(Func<uint, int> get)
+    {
+        int perEnemy = get(CritPerNearbyEnemy);
+        return Math.Min(CritMultiplierCap(perEnemy), (long)perEnemy * get(NearbyEnemies));
+    }
+
+    /// <summary>Impact's increased area cap: 5% per recent kill in retail (50), scaled by 10 kills when positive.</summary>
+    public static long KillAreaCap(int perKill) => perKill > 0 ? 10L * perKill : 50L;
+
+    /// <summary>Impact's increased area: X per enemy killed recently, the product capped at 10 × perKill (50 in retail;
+    /// client 0x14274c820, RE area-increased-terms §4: <c>min(50, S[26a2] × S[1f22])</c>).</summary>
+    public static long AreaFromKills(Func<uint, int> get)
+    {
+        int perKill = get(AreaPerEnemyKilled);
+        return Math.Min(KillAreaCap(perKill), (long)perKill * get(EnemiesKilledRecently));
+    }
 
     /// <summary>A count stopped where the capped product above stops changing (10 enemies at +10 per enemy, 10 kills at
     /// 5% per kill). The tick compares these to decide a resend; the counts it sends stay uncapped, as other stats read
     /// them with their own caps (the client reads number_of_nearby_enemies in about ten calculators).</summary>
     public static int UpToCap(int count, int perUnit, int cap) =>
-        perUnit > 0 ? Math.Min(count, (cap + perUnit - 1) / perUnit) : count;
+        perUnit > 0 ? (int)Math.Min(count, ((long)cap + perUnit - 1) / perUnit) : count;
 
     /// <summary>Whether moving between two enemy counts changes any of the player's nearby bonuses.</summary>
     internal static bool NearbyEffectsChanged(int before, int after, int critPerEnemy, IReadOnlyDictionary<uint, int> stats)
     {
         if (before == after) return false;
         int lower = Math.Min(before, after);
-        bool ProductChanges(int perEnemy, int cap) => perEnemy != 0 && (long)lower * perEnemy < cap;
-        if (ProductChanges(critPerEnemy, 100)
+        bool ProductChanges(int perEnemy, long cap) => perEnemy != 0 && (long)lower * perEnemy < cap;
+        if (ProductChanges(critPerEnemy, CritMultiplierCap(critPerEnemy))
             || ProductChanges(stats.GetValueOrDefault(Stat.MovementSpeedPlusPctPerNearbyEnemyUpTo50Pct), 50)
             || ProductChanges(stats.GetValueOrDefault(Stat.AttackAndCastSpeedPlusPctPerNearbyEnemyUpTo30Pct), 30)) return true;
         // Both Lunaris bonuses use the first eight enemies (PlayerDamageReduction and BuildPoolsFor).
@@ -208,7 +220,9 @@ public static class Slayer
         int movement = now < state.MovementUntil ? Raw(player, MovementOnKill) : 0;
         int attackSpeed = now < state.AttackSpeedUntil ? Raw(player, AttackSpeedOnRareKill) : 0;
         // The counts sent are the real ones; a resend happens only when a reader's effective value/threshold changes.
-        int Kills(int count) => otherKills ? count : areaPerKill != 0 ? UpToCap(count, areaPerKill, 50) : Math.Min(count, 1);
+        int Kills(int count) => otherKills ? count : areaPerKill != 0
+            ? UpToCap(count, areaPerKill, (int)Math.Min(int.MaxValue, KillAreaCap(areaPerKill)))
+            : Math.Min(count, 1);
         bool nearbyChanged = alive && countNearby
             ? NearbyEffectsChanged(state.Nearby, nearby, critPerEnemy, currentStats) : state.Nearby != 0;
         changed = nearbyChanged || (Kills(killed), movement, attackSpeed, close)
