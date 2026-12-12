@@ -126,7 +126,8 @@ public sealed class MonsterPoisons
                 ? Math.Clamp(get(Stat.ProjectileAttacksChanceToPoisonOnHitPctIfYouHaveBeastMinion), 0, 100) : 0;
             var duration = new DurationInputs(get(Stat.BasePoisonDurationPlusPct), get(Stat.PoisonDurationPlusPct),
                 get(Stat.BaseAllAilmentDurationPlusPct), additionalDurationPct, faster, MonsterIgnites.DurationMultiplier(get),
-                get(Stat.ActiveSkillPoisonDurationPlusPctFinal), get(Stat.PoisonDurationPlusPctPerPoisonAppliedRecently));
+                get(Stat.ActiveSkillPoisonDurationPlusPctFinal), get(Stat.PoisonDurationPlusPctPerPoisonAppliedRecently),
+                RecentCapPct: RecentPoisonDurationCapPct(get));
             double seconds = duration.Seconds();
             return new(chance, Row("minimum", "non_critical"), Row("maximum", "non_critical"),
                 Row("minimum", "critical"), Row("maximum", "critical"), seconds,
@@ -171,8 +172,19 @@ public sealed class MonsterPoisons
     public static bool Prohibited(Func<uint, int> get) =>
         get(Stat.NeverDamagingAilments) != 0 || DamageStats.Prohibited(DamageType.Chaos, get);
 
+    /// <summary>Optional server-only cap override for <see cref="Stat.PoisonDurationPlusPctPerPoisonAppliedRecently"/>
+    /// (defaults to 100). <see cref="Stat.AssassinPoisonDurationPlusPctUpTo100Pct"/> also overrides the cap when positive.</summary>
+    public static readonly uint RecentPoisonDurationCapPctStat = Stat.Of("recent_poison_duration_cap_pct");
+
+    public static int RecentPoisonDurationCapPct(Func<uint, int> get)
+    {
+        int serverCap = get(RecentPoisonDurationCapPctStat);
+        int statCap = get(Stat.AssassinPoisonDurationPlusPctUpTo100Pct);
+        return serverCap > 0 ? serverCap : statCap > 0 ? statCap : 100;
+    }
+
     public readonly record struct DurationInputs(int BaseIncreased, int PoisonIncreased, int AllAilmentsIncreased,
-        int AdditionalIncreased, double Faster, double Multiplier, int SkillFinal, int PerPoison, double VolkuurFactor = 1)
+        int AdditionalIncreased, double Faster, double Multiplier, int SkillFinal, int PerPoison, double VolkuurFactor = 1, int RecentCapPct = 100)
     {
         public double Seconds(int recentIncreased = 0)
         {

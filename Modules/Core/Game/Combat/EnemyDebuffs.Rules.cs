@@ -608,6 +608,7 @@ public static partial class Game
             foreach (var (key, value) in src)
             {
                 if (!merged.TryGetValue(key, out int cur)) merged[key] = value;
+                else if (key == ActionSpeedCapPctStat && value > 0 && cur > 0) merged[key] = Math.Min(cur, value);
                 else if (value < 0 || cur < 0) merged[key] = Math.Min(cur, value);
                 else merged[key] = Math.Max(cur, value);
             }
@@ -1202,11 +1203,21 @@ public static partial class Game
                     || sKey == Stat.BaseCriticalStrikeMultiplierPlus || sVal == 0)
                     continue;
                 passiveStats ??= new Dictionary<uint, int>();
+                if (sKey == Stat.ActionSpeedIsAtMost90Pct || sKey == ActionSpeedCapPctStat)
+                {
+                    int cap = sKey == Stat.ActionSpeedIsAtMost90Pct && sVal == 1 ? 90 : sVal;
+                    if (cap > 0)
+                        passiveStats[ActionSpeedCapPctStat] =
+                            passiveStats.TryGetValue(ActionSpeedCapPctStat, out int curCap)
+                                ? Math.Min(curCap, cap) : cap;
+                    continue;
+                }
                 if (!passiveStats.TryGetValue(sKey, out int cur)) passiveStats[sKey] = sVal;
                 else if (sVal < 0 || cur < 0) passiveStats[sKey] = Math.Min(cur, sVal);
                 else passiveStats[sKey] = Math.Max(cur, sVal);
             }
-            if (aura.Template == TricksterActionSpeedCapTemplate)
+            if (aura.Template == TricksterActionSpeedCapTemplate
+                && (passiveStats is null || !passiveStats.ContainsKey(ActionSpeedCapPctStat)))
             {
                 passiveStats ??= new Dictionary<uint, int>();
                 passiveStats[Stat.ActionSpeedIsAtMost90Pct] = 1;

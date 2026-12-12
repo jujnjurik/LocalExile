@@ -9,14 +9,20 @@ public static partial class Game
     // cleared with the player's other recent events).
     const string PoisonsInflictedEvent = "poisons_inflicted";
 
-    static int RecentPoisonDurationPct(Player player, int perPoison, double now)
+    /// <summary>Optional server-only cap override for <see cref="Stat.PoisonDurationPlusPctPerPoisonAppliedRecently"/>
+    /// (defaults to 100). <see cref="Stat.AssassinPoisonDurationPlusPctUpTo100Pct"/> also overrides the cap when positive.</summary>
+    public static readonly uint RecentPoisonDurationCapPctStat = MonsterPoisons.RecentPoisonDurationCapPctStat;
+
+    internal static int RecentPoisonDurationCapPct(Func<uint, int> get) => MonsterPoisons.RecentPoisonDurationCapPct(get);
+
+    static int RecentPoisonDurationPct(Player player, int perPoison, int capPct, double now)
     {
         if (perPoison == 0) return 0;
         long count = player.RecentEvents.Amount(PoisonsInflictedEvent, now);
         if (count <= 0) return 0;
         long pct = count * perPoison;
-        // "up to a maximum of 100%" applies to the increase; the reduced form has no cap.
-        return ActorScale.Saturate(perPoison > 0 ? Math.Min(100L, pct) : pct);
+        // "up to a maximum of 100%" (or overridden cap) applies to the increase; the reduced form has no cap.
+        return ActorScale.Saturate(perPoison > 0 ? Math.Min((long)(capPct > 0 ? capPct : 100), pct) : pct);
     }
 
     static readonly string[] BeastProjectileChanceInputs = ["raw_chance"];
@@ -48,7 +54,7 @@ public static partial class Game
         return settings with
         {
             Seconds = player is not null && duration is { } captured
-                ? captured.Seconds(RecentPoisonDurationPct(player, captured.PerPoison, AreaTime(player)))
+                ? captured.Seconds(RecentPoisonDurationPct(player, captured.PerPoison, captured.RecentCapPct, AreaTime(player)))
                 : settings.Seconds * factor,
             RecentDuration = duration,
             MeleeAttack = melee && !projectileAttack,
@@ -145,7 +151,7 @@ public static partial class Game
         if (settings.TargetConditions is not null)
             settings = settings.ForTarget(target.Poisons.Stacks(now) == 0, target.Bleeds.IgnitedAt(now));
         double duration = playerOwned && settings.RecentDuration is { } recent
-            ? recent.Seconds(RecentPoisonDurationPct(player, recent.PerPoison, now)) : settings.Seconds;
+            ? recent.Seconds(RecentPoisonDurationPct(player, recent.PerPoison, recent.RecentCapPct, now)) : settings.Seconds;
         if (duration <= 0) return false;
         double phys = mitigated[DamageType.Physical].Min;
         double chaos = mitigated[DamageType.Chaos].Min;
