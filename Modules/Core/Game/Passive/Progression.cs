@@ -2499,10 +2499,10 @@ public static partial class Game
         int shieldBlock = weapons.Shield ? Get(Stat.ShieldBlockPct) + Get(Stat.BlockChancePctWhileHoldingShield) : 0;
         int staffBlock = weapons.Staff ? Get(Stat.StaffBlockPct) + Get(Stat.AdditionalStaffBlockPct) : 0;
         // 20 is the inherent dual-wield block chance (PoB Misc.lua); the Dual Wielding Mastery can remove it.
-        bool doubleDualWield = Get(Stat.DualWieldInherentBonusesAreDoubled) != 0;
+        int dualMultiplier = DualWieldInherentMultiplier(Get);
         int dualBlock = weapons.DualWield
             ? Get(Stat.BlockWhileDualWieldingPct) + (weapons.DualClaws ? Get(Stat.BlockWhileDualWieldingClawsPct) : 0)
-                + (Get(Stat.NoInherentChanceToBlockWhileDualWielding) != 0 ? 0 : doubleDualWield ? 40 : 20)
+                + (Get(Stat.NoInherentChanceToBlockWhileDualWielding) != 0 ? 0 : 20 * dualMultiplier)
             : 0;
         int bowBlock = weapons.Bow ? Get(Stat.WithBowAdditionalBlockPct) : 0;
         // Spell block has the matching weapon-specific stats; the staff-or-shield stat is shared.

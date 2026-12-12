@@ -85,10 +85,13 @@ public static partial class Game
 
     // The attacker's increased effect (the panel's virtual_X_effect_+%: the ailment's own, its element's and "Non-Damaging
     // Ailments") and the target's on itself.
-    static double AlternateEffectModifier(AlternateAilment a, Func<uint, int> attacker, Func<uint, int> target) =>
+    static double AlternateEffectModifier(AlternateAilment a, Func<uint, int> attacker, Func<uint, int> target,
+        bool hit = false) =>
         Math.Max(0, 1 + attacker(a.VirtualEffect) / 100.0)
         * Math.Max(0, 1 + attacker(Stat.VirtualNonDamagingAilmentEffectPlusPctFinal) / 100.0)
-        * AlternateEffectOnSelf(a, target);
+        * AlternateEffectOnSelf(a, target)
+        * (a.Element == DamageType.Lightning ? MonsterElementalAilments.LightningAilmentMore(attacker)
+            : a.Element == DamageType.Cold && hit ? MonsterElementalAilments.ColdHitAilmentMore(attacker) : 1);
 
     static double AlternateEffectOnSelf(AlternateAilment a, Func<uint, int> target) =>
         Math.Max(0, 1 + ((long)target(Stat.NonDamagingAilmentEffectPlusPctOnSelf) + (a.SelfEffect is uint self ? target(self) : 0)
@@ -207,7 +210,7 @@ public static partial class Game
             if (inflicting <= 0 || CannotInflictAlternate(a, attacker) || AlternateImmune(a, target)) continue;
             double asThough = Math.Max(0, 1 + attacker(Stat.NonDamagingAilmentsAsThoughDamagePlusPctFinal) / 100.0);
             double scaled = threshold * (a.Threshold is uint stat ? Math.Max(0, 1 + target(stat) / 100.0) : 1);
-            int magnitude = AlternateMagnitude(a, inflicting * asThough, scaled, AlternateEffectModifier(a, attacker, target));
+            int magnitude = AlternateMagnitude(a, inflicting * asThough, scaled, AlternateEffectModifier(a, attacker, target, hit: true));
             bool extraScorch = scorch && attacker(Stat.CanApplyAdditionalScorch) != 0;
             if (store.Add((int)a.Kind, now, AlternateSeconds(a, attacker), magnitude, extraScorch, source) is { } instance)
                 added.Add((a, instance));

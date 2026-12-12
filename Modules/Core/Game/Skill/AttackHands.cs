@@ -95,12 +95,17 @@ public static class AttackHands
 
 public static partial class Game
 {
-    static int InherentAttackSpeedMore(WeaponProfile weapons, Func<uint, int> get)
+    /// <summary>Multiplier of the inherent dual-wield bonuses: 1 normally, 2 for any non-zero
+    /// <see cref="Stat.DualWieldInherentBonusesAreDoubled"/> (stock value 1), 3 from a value of 3 or more.</summary>
+    internal static int DualWieldInherentMultiplier(Func<uint, int> get) =>
+        get(Stat.DualWieldInherentBonusesAreDoubled) is var v and not 0 ? (v >= 3 ? 3 : 2) : 1;
+
+    internal static int InherentAttackSpeedMore(WeaponProfile weapons, Func<uint, int> get)
     {
+        // Stock 1 doubles the inherent 10%; Determined Survivor's league value 3 triples it (DualWieldInherentMultiplier).
         int dualWield = !weapons.DualWield && !weapons.Unarmed ? 0
-            : (weapons.DualWield && get(Stat.DualWieldInherentBonusesAreDoubled) != 0)
-              || (weapons.DualClaws && get(Stat.DualWieldInherentAttackSpeedIsDoubledWhileDualWieldingClaws) != 0)
-            ? 20 : 10;
+            : Math.Max(weapons.DualWield ? 10 * DualWieldInherentMultiplier(get) : 10,
+                weapons.DualClaws && get(Stat.DualWieldInherentAttackSpeedIsDoubledWhileDualWieldingClaws) != 0 ? 20 : 10);
         int ring = get(Stat.LocalRingAttackSpeedPlusPctFinal);
         if (ring == 0) return dualWield;
         double factor = (1 + dualWield / 100d) * Math.Max(.01, 1 + ring / 100d);

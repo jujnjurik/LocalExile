@@ -330,6 +330,13 @@ public static partial class Game
             || stats.GetValueOrDefault(Stat.EnemiesKilledOnFungalGroundExplodeFor10PctChaosDamagePctChance) > 0;
     }
 
+    /// <summary>Optional server-only override of the fire share of the killed enemy's maximum Life that
+    /// <see cref="Stat.ExplodeEnemiesFor500PctLifeAsFireOnKillPctChance"/> explodes for (stock 500%). 0 keeps 500.</summary>
+    public static readonly uint HinekoraExplosionLifePctOverrideStat = Stat.Of("explode_on_kill_fire_life_pct_override");
+
+    internal static long HinekoraLifePercent(Func<uint, int> get) =>
+        get(HinekoraExplosionLifePctOverrideStat) is > 0 and var percent ? percent : 500L;
+
     public static async Task<bool> ExplodeOnKill(Player player, uint corpseId, SpawnedMonster corpse, (int X, int Y) at,
         KillEquipmentSnapshot? equipment = null, IReadOnlyDictionary<uint, int>? skillStats = null, bool totemOnly = false)
     {
@@ -348,7 +355,7 @@ public static partial class Game
         DamageType? element = null;
         DamageType? annihilationElement = null;
         bool bleeding = false;
-        long totalFirePercent = hinekoraProc ? 500L : 0L;
+        long totalFirePercent = hinekoraProc ? HinekoraLifePercent(Get) : 0L;
 
         if (!totemOnly)
         {
