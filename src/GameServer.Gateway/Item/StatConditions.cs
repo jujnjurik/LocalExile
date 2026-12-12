@@ -136,6 +136,8 @@ public static class StatConditions
         "elemental_resistance_%_while_no_gems_in_helmet",
         "%_chance_to_gain_endurance_charge_each_second_while_channelling",
         "wither_area_of_effect_+%_every_second_while_channelling_up_to_+200%",
+        // Slayer.cs owns Impact's per-kill rate and dynamically scales its cap from the node's coefficient.
+        "slayer_area_of_effect_+%_per_enemy_killed_recently_up_to_50%",
         "damage_+1%_per_X_strength_when_in_main_hand",
         "physical_damage_reduction_rating_+1%_per_X_strength_when_in_off_hand",
     };
@@ -767,7 +769,8 @@ public static class StatConditions
             or "life_regeneration_rate_per_minute_%_while_stationary"
             or "mana_regeneration_rate_+%_while_moving"
             or "has_onslaught_if_totem_summoned_recently"
-            or "wither_area_of_effect_+%_every_second_while_channelling_up_to_+200%") return static _ => State.None;
+            or "wither_area_of_effect_+%_every_second_while_channelling_up_to_+200%"
+            or "slayer_area_of_effect_+%_per_enemy_killed_recently_up_to_50%") return static _ => State.None;
         var property = EquipmentPropertyThresholdId.Match(statId);
         if (property.Success)
         {
