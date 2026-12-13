@@ -683,6 +683,8 @@ public static partial class Game
             if (golem.Definition.Kind == "HolyArmament")
                 conversion.AddSkill(DamageType.Physical, DamageType.Lightning, Own(Stat.SkillPhysicalDamagePctToConvertToLightning));
             var rawDamage = damage;
+            // Ailments read Crusade through DamageOverTimeMore, so scale only the hit here.
+            double crusadeHit = DamageStats.ElementalMore(mods[PassiveBuffAuras.CrusadeDamage]);
             double more = Math.Max(0, 1 + mods[Stat.MonsterRarityDamagePlusPctFinal] / 100d)
                 * Math.Max(0, 1 - mods[Stat.MonsterRarityAttackCastSpeedPlusPctAndDamageMinusPctFinal] / 100d)
                 * Math.Max(0, 1 + Own(Stat.VaalUpgradeMinionDamagePlusPctFinal) / 100d)
@@ -744,7 +746,7 @@ public static partial class Game
                     // Elemental Army: "Minions deal 10% more Elemental Damage" (the support's other half is the exposure).
                     double elementalMore = (path.History & DamageTypeHistory.Elemental) != 0
                         ? MinionElementalArmyMore(golem.Own) : 1;
-                    var baseRange = path.Range.Scale(more * physicalMore * auraMore * general * typed * elementalMore);
+                    var baseRange = path.Range.Scale(more * crusadeHit * physicalMore * auraMore * general * typed * elementalMore);
                     modified = modified.Add(path.Type, baseRange.Scale(Math.Max(0, 1 + increase / 100)));
                     if (againstIgnited != 0)
                         versusIgnited = versusIgnited.Add(path.Type, baseRange.Scale(Math.Max(0, 1 + (increase + againstIgnited) / 100)));

@@ -109,7 +109,7 @@ public static partial class Game
         public int Count;
     }
 
-    sealed class PlayerAuraExposure
+    internal sealed class PlayerAuraExposure
     {
         public bool Hindered;
         public bool Smothered;
@@ -855,7 +855,7 @@ public static partial class Game
         }
     }
 
-    static void StepManaSiphonLocked(Player player, SpawnedMonster source, PlayerAuraExposure exp, double seconds, double now)
+    internal static void StepManaSiphonLocked(Player player, SpawnedMonster source, PlayerAuraExposure exp, double seconds, double now)
     {
         // Drain 10% of max mana per second inside the Mana Siphoner ring.
         double manaDrain = player.Pools.Mana * 0.10 * seconds + exp.SiphonManaCarry;
@@ -869,7 +869,7 @@ public static partial class Game
         // Lightning degeneration routed through Player.Degens so recovery, ES, Petrified Blood and PlayerDied all apply.
         double baseDps = (Monsters.BaseDamage(source.Level) ?? 10) * 1.5;
         double mitigated = baseDps * DamageModel.Mitigate(1.0, DamageTakenResistance(player, DamageType.Lightning), MaxResistance(player, DamageType.Lightning))
-            * PlayerAilmentDamageTakenFactor(player, now, 0);
+            * PlayerAilmentDamageTakenFactor(player, now, 0) * BleedWeakenedDamageFactor(player, source, now);
         if (mitigated != exp.SiphonDps)
         {
             exp.SiphonDps = mitigated;

@@ -456,7 +456,8 @@ public static partial class Game
                 int physHit = (int)Math.Clamp(Math.Round(range.Average), 0, int.MaxValue);
                 int armourPdr = defences.Armour > 0 && physHit > 0
                     ? DamageModel.ArmourReduction(defences.Armour, physHit) : 0;
-                int pdr = Math.Clamp(totem.PhysicalDamageReductionPct + armourPdr, 0, MonsterModEffects.MaxTotalPhysicalReduction);
+                int pdr = Math.Clamp(totem.PhysicalDamageReductionPct + armourPdr
+                    + GuardianAt(player, totem.At, now).Reduction, 0, MonsterModEffects.MaxTotalPhysicalReduction);
                 return range.Scale(1 - pdr / 100d);
             }
             int resistance = variety is null ? 0 : Monsters.BaseResistance(variety, totem.Level, type) ?? 0;

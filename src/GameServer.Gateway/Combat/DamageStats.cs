@@ -35,6 +35,8 @@ public static class DamageStats
         return !Quantities.HasOverrides ? code : Quantities.OfDouble("essence_low_life_more", code, EssenceLowLifeInputs, [bonus, lowLife]);
     }
 
+    public static double CrusadeMore(Func<uint, int> get) => More(PassiveBuffAuras.CrusadeDamage, get);
+
     public static double HeraldOfTheHiveMore(Func<uint, int> get)
     {
         int perHerald = get(Stat.DamagePlusPctFinalPerHeraldSkillAffectingYou), active = get(Stat.NumberOfActiveHeralds);
@@ -59,7 +61,7 @@ public static class DamageStats
     /// (multiplicative across independent stat keys; applied once in SkillDotMore, DeathsOath, and AilmentPanelStats).</summary>
     public static double DamageOverTimeMore(Func<uint, int> get) =>
         More(Stat.CombinedAllDamageOverTimePlusPctFinal, get)
-        * More(PassiveBuffAuras.LeagueDamageOverTimeMorePct, get);
+        * More(PassiveBuffAuras.LeagueDamageOverTimeMorePct, get) * CrusadeMore(get);
 
     public static double SkillDotMore(DamageType type, Func<uint, int> get) =>
         SkillDotMore(type, get, spell: false, includeCharges: true);

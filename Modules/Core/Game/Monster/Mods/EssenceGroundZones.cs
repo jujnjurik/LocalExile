@@ -12,7 +12,7 @@ public static partial class MapEssences
     const int MaxGroundZonesPerArea = 64;
 
     sealed record GroundZone((int X, int Y) At, double Radius, double Until, uint Art, DamagePacket Dot, bool Burning,
-        PlayerElementalAilments.Kind? Ailment = null, int AilmentMagnitude = 0);
+        PlayerElementalAilments.Kind? Ailment = null, int AilmentMagnitude = 0, SpawnedMonster? BleedSource = null);
 
     /// <summary>The area's shared essence ground zones, per instance: what the old area state kept, read by every
     /// player's tick.</summary>
@@ -79,7 +79,7 @@ public static partial class MapEssences
     }
 
     static void AddGroundZone(Player conn, SpawnedMonster source, (int X, int Y) at, string art, double radius, double duration,
-        DamagePacket dot, PlayerElementalAilments.Kind? ailment = null, int ailmentMagnitude = 0, float scale = 1f)
+        DamagePacket dot, PlayerElementalAilments.Kind? ailment = null, int ailmentMagnitude = 0, float scale = 1f, bool trackBleed = false)
     {
         if (conn.Closed || conn.LeavingArea || duration <= 0) return;
         var spot = conn.Layout.Near(at);
@@ -100,10 +100,13 @@ public static partial class MapEssences
             // The burning ground remains even if the source cannot deal damage.
             bool burning = dot[DamageType.Fire].Max > 0;
             if (!dot.IsZero && MonsterDamageSuppressed(source, now)) dot = DamagePacket.Empty;
-            zones.Add(new(spot, radius, now + duration, id, dot, burning, ailment, ailmentMagnitude));
+            zones.Add(new(spot, radius, now + duration, id, dot, burning, ailment, ailmentMagnitude, trackBleed ? source : null));
         }
         if (evicted != 0) RemoveEffect(conn, evicted);
     }
+
+    internal static DamagePacket HysteriaDot(Player viewer, SpawnedMonster source, DamagePacket dot, double now) =>
+        dot.Scale(BleedWeakenedDamageFactor(viewer, source, now));
 
     static DamagePacket GroundZonesDotAt(GroundZone[] zones, (int X, int Y) pos, bool burning = true)
     {
@@ -144,6 +147,10 @@ public static partial class MapEssences
             if (ground.Count == 0 && goneArts is null && !HasGroundContact(conn, GroundContactSource.Essence)) return;
             zones = ground.Count == 0 ? [] : [.. ground];
         }
+        // Re-evaluate the original patch each tick, before resolving overlapping zones.
+        for (int i = 0; i < zones.Length; i++)
+            if (zones[i].BleedSource is { } source)
+                zones[i] = zones[i] with { Dot = HysteriaDot(conn, source, zones[i].Dot, now) };
         if (goneArts is not null)
             foreach (uint art in goneArts) RemoveEffect(conn, art);
         if (zones.Length == 0)

@@ -44,7 +44,7 @@ public sealed class PlacedSkills
     {
         int count = 0;
         foreach (var placed in All.Values)
-            if (!placed.Triggering
+            if (placed.Until > now && !placed.Triggering
                 && (placed.TrapRearmAt == 0 || now >= placed.TrapRearmAt)
                 && (!placed.SkitterTriggered || now >= placed.Armed))
                 count++;

@@ -79,6 +79,35 @@ public sealed class Q1HooksTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Expired_mine_never_counts_and_item_keeps_vanilla_count(bool expiredFirst)
+    {
+        var clock = new TestClock { At = 10 };
+        using var fixture = new Fixture(clock);
+        var player = fixture.Player;
+        var placed = player.Placed;
+        var expired = new PlacedSkills.Placed(1, 0, 0, default, true, 0, 10, DamagePacket.Empty, new Dictionary<uint, int>(), 0, 0, false, 0);
+        var live = expired with { Id = 2, Mine = false, Until = 11, Triggering = true };
+        foreach (var mine in expiredFirst ? new[] { expired, live } : new[] { live, expired })
+            placed.All.Add(mine.Id, mine);
+        Assert.Equal(0, placed.ActiveTrapMineCount(10));
+        live.Triggering = false;
+        Assert.Equal(1, placed.ActiveTrapMineCount(10));
+        placed.All.Remove(1);
+        live.TrapRearmAt = 10;
+        foreach (int league in new[] { 0, 15 })
+        foreach (double now in new[] { 9d, 10d })
+        {
+            var counts = new Dictionary<string, long>();
+            OwnedCountItemStats.Capture(player, now, now, counts);
+            var stats = new Dictionary<uint, int> { [Stat.DamagePlusPctForEachTrapAndMineActive] = 5, [PassiveBuffAuras.PerfectCrimeDamage] = league };
+            OwnedCountItemStats.Apply(stats, Program.Stats, counts);
+            Assert.Equal(5 + (now == 10 ? league : 0), stats[Stat.DamagePlusPct]);
+        }
+    }
+
     static DamagePacket Hit(DamageType type, double amount) => DamagePacket.Of(type, amount, amount);
 
     static readonly MethodInfo ScaleRfMethod = typeof(Game).GetMethod("ScaleRighteousFireDps", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -282,6 +311,11 @@ public sealed class Q1HooksTests
         {
             if (!ReferenceEquals(p, player)) return s;
             var next = new Dictionary<uint, int>(s) { [Stat.GlobalCannotCrit] = 1 };
+            if (cdr != 0)
+            {
+                next[PassiveBuffAuras.PerfectCrimeDamage] = 15;
+                next[Stat.DamagePlusPct] = next.GetValueOrDefault(Stat.DamagePlusPct) + 15 * player.Placed.ActiveTrapMineCount(clock.At);
+            }
             if (cdr != 0) next[Stat.PlacingTrapsCooldownRecoveryPlusPct] = cdr;
             if (repeat != 0) next[Stat.TrapPctChanceToTriggerTwice] = repeat;
             return next;
@@ -294,13 +328,6 @@ public sealed class Q1HooksTests
             Assert.NotNull(baseCooldown);
 
             cdr = 50;
-            // Equip 15% damage per active trap/mine via stock mod 4487 on a ring so OwnedCountItemStats reads it naturally.
-            var trapDmgMod = Program.Items.Mods.ById("DeepwaterHazardModTrapMineActiveDamage")!;
-            var ring = ItemCatalog.Create(Program.Items.Find("Iron Ring")!) with
-            {
-                Mods = [new ItemMod(ModSection.Explicit, trapDmgMod.Hash, [15])],
-            };
-            Game.ItemsOf(player).Put(PlayerInventories.Ring1, new(9150, 0, 0, ring));
             player.MarkStatsDirty(StatInput.Items);
             Game.MarkPlayerStats(player, PlayerStatStep.Sources);
             var accelerated = Game.CooldownForSkill(player, seismicTrap);
@@ -513,6 +540,20 @@ public sealed class Q1HooksTests
         const uint debuffEnemyId = 9350;
         var debuffEnemy = NewMonster(debuffEnemyId, (102, 100));
         player.Area.Monsters[debuffEnemyId] = debuffEnemy;
+        var exposure = new Game.PlayerAuraExposure();
+        double? baseline = null;
+        void CheckDots(double factor, double at)
+        {
+            Assert.Equal(100 * factor, MapEssences.HysteriaDot(player, debuffEnemy, Hit(DamageType.Fire, 100), at)[DamageType.Fire].Min, 6);
+            var mana = player.PlayerMana;
+            exposure.SiphonManaCarry = 0;
+            Game.StepManaSiphonLocked(player, debuffEnemy, exposure, 1, at);
+            Assert.Equal(Math.Max(0, (int)mana - (int)(player.Pools.Mana * 0.1)), (int)player.PlayerMana);
+            player.PlayerMana = mana;
+            baseline ??= exposure.SiphonDps;
+            Assert.True(baseline > 0);
+            Assert.Equal(baseline.Value * factor, exposure.SiphonDps, 6);
+        }
         var enemyAttack = new MonsterAttack(1, 1.0, 20, DamagePacket.Of(DamageType.Fire, 1000, 1000)
             .Add(DamageType.Physical, new(200, 200)))
         {
@@ -525,6 +566,7 @@ public sealed class Q1HooksTests
         Assert.NotNull(Game.BleedOnHitLocked(player, debuffEnemyId, debuffEnemy,
             new MonsterIgnites.Settings(100, 10, 10, 10, 10, 5), false, clock.At, reflect: false));
         Assert.Equal(1.0, Game.BleedWeakenedDamageFactor(player, debuffEnemy, clock.At), 6);
+        CheckDots(1.0, clock.At);
 
         var stockHit = Game.CommitMonsterHitLocked(player, debuffEnemyId, debuffEnemy, enemyAttack, clock.At, (100, 100), (102, 100), false)!;
         double stockIgnite = player.ElementalAilments.Magnitude(PlayerElementalAilments.Kind.Ignite, clock.At);
@@ -536,6 +578,7 @@ public sealed class Q1HooksTests
         Assert.NotNull(Game.BleedOnHitLocked(player, debuffEnemyId, debuffEnemy,
             new MonsterIgnites.Settings(100, 10, 10, 10, 10, 5), false, clock.At, reflect: false));
         Assert.Equal(0.88, Game.BleedWeakenedDamageFactor(player, debuffEnemy, clock.At), 6);
+        CheckDots(0.88, clock.At);
 
         player.PlayerLife = 10_000;
         player.ElementalAilments.Clear();
@@ -562,11 +605,13 @@ public sealed class Q1HooksTests
         Assert.NotNull(Game.BleedOnHitLocked(player, debuffEnemyId, debuffEnemy,
             new MonsterIgnites.Settings(100, 10, 10, 10, 10, 5), false, clock.At + 3, reflect: false));
         Assert.Equal(0.88, Game.BleedWeakenedDamageFactor(player, debuffEnemy, clock.At + 6), 6);
+        CheckDots(0.88, clock.At + 6);
 
         // Resetting the node removes the debuff immediately even while bleed is running.
         weakenPct = 0;
         Game.MarkPlayerStats(player, PlayerStatStep.Sources);
         Assert.Equal(1.0, Game.BleedWeakenedDamageFactor(player, debuffEnemy, clock.At + 6), 6);
+        CheckDots(1.0, clock.At + 6);
 
         golemBody.Life = golemBody.MaxLife;
         Assert.True(Game.GolemTakeHitLocked(player, golem, debuffEnemyId, debuffEnemy, golemAttack, clock.At + 6));
@@ -583,7 +628,9 @@ public sealed class Q1HooksTests
         weakenPct = -12;
         Game.MarkPlayerStats(player, PlayerStatStep.Sources);
         Assert.Equal(0.88, Game.BleedWeakenedDamageFactor(player, debuffEnemy, clock.At + 7.5), 6);
+        CheckDots(0.88, clock.At + 7.5);
         Assert.Equal(1.0, Game.BleedWeakenedDamageFactor(player, debuffEnemy, clock.At + 8.1), 6);
+        CheckDots(1.0, clock.At + 8.1);
         }
         finally
         {
