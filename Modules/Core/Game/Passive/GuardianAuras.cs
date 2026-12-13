@@ -128,6 +128,16 @@ public static partial class Game
         player.ApplyMovementSpeedAt(now);
     }
 
+    // Received auras carry regeneration, but only the caster gains recovery from their own skills.
+    internal static long GuardianRecovery(Player player, int perAura)
+    {
+        if (perAura == 0) return 0;
+        var skills = SkillsFor(player);
+        int count = player.Auras.Values.Where(a => a.AffectsSelf && AuraCatalog.CommanderEligible(a, skills))
+            .Select(a => AuraCatalog.Family(a.EffectId)).Distinct().Count();
+        return (long)perAura * count;
+    }
+
     static Dictionary<uint, int> WithGuardianStats(Player player, Dictionary<uint, int> sources)
     {
         if (player.PlayerLife == 0 || (!GuardianSource(sources) && !NeedsGuardianTick(player))) return sources;

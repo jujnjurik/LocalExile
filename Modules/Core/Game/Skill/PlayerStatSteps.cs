@@ -263,6 +263,13 @@ public static partial class Game
             if (OwnEternalBlessingActive(player)) stats[Stat.NonBlessingSkillsWithManaReservationAreDisabled] = 1;
             // "X% increased Effect of Herald Buffs on you" (passives, gear and tattoos) scales the heralds' buff stats.
             int heraldEffectPct = BuffEffectOnSelf.AuraEffect(GetIn(stats, Stat.HeraldEffectOnSelfPlusPct), key => GetIn(stats, key));
+            long recovery = GuardianRecovery(player, GetIn(stats, PassiveBuffAuras.GuardianRecoveryPerAura));
+            if (recovery != 0)
+            {
+                AddTo(stats, Stat.LifeRecoveryRatePlusPct, recovery);
+                AddTo(stats, Stat.ManaRecoveryRatePlusPct, recovery);
+                AddTo(stats, Stat.EnergyShieldRecoveryRatePlusPct, recovery);
+            }
             int damagePerHerald = GetIn(stats, Stat.DamagePlusPctForEachHeraldAffectingYou);
             int auraPerHerald = GetIn(stats, Stat.AuraEffectOnSelfFromSkillsPlusPctPerHeraldEffectingYou);
             int heraldElementalDamage = GetIn(stats, Stat.ElementalDamagePlusPctWhileAffectedByAHerald);
