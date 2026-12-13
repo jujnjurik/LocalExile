@@ -21,6 +21,8 @@ public static class DamageStats
         get(Stat.DamagePlusPctFinalPerHeraldSkillAffectingYou) is var perHerald and not 0
             ? Math.Max(0, 1 + perHerald * (double)get(Stat.NumberOfActiveHeralds) / 100) : 1;
 
+    public static double CrusadeMore(Func<uint, int> get) => More(PassiveBuffAuras.CrusadeDamage, get);
+
     public static double QuillRainMore(Func<uint, int> get) =>
         get(Stat.UniqueQuillRainDamagePlusPctFinal) is var quillRainMore and not 0
             ? Math.Max(0, 1 + quillRainMore / 100d) : 1;
@@ -35,7 +37,7 @@ public static class DamageStats
     /// (multiplicative across independent stat keys; applied once in SkillDotMore, DeathsOath, and AilmentPanelStats).</summary>
     public static double DamageOverTimeMore(Func<uint, int> get) =>
         More(Stat.CombinedAllDamageOverTimePlusPctFinal, get)
-        * More(PassiveBuffAuras.LeagueDamageOverTimeMorePct, get);
+        * More(PassiveBuffAuras.LeagueDamageOverTimeMorePct, get) * CrusadeMore(get);
 
     public static double SkillDotMore(DamageType type, Func<uint, int> get) =>
         EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * QuillRainMore(get)

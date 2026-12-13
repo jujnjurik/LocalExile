@@ -387,7 +387,7 @@ public static partial class Game
 
     static int LiveTrapMineDamageBonus(IReadOnlyDictionary<uint, int> owner, PlacedSkills placed, double now)
     {
-        int perActive = owner.GetValueOrDefault(Stat.DamagePlusPctForEachTrapAndMineActive);
+        int perActive = owner.GetValueOrDefault(PassiveBuffAuras.PerfectCrimeDamage);
         return perActive == 0 ? 0 : ActorScale.Saturate((long)perActive * placed.ActiveTrapMineCount(now));
     }
 
@@ -409,7 +409,7 @@ public static partial class Game
         player.Placed.Dirty = true;
         player.Minions.StatRevision++;
         if (FrameStatsOf.TryGetValue(player, out var frame) && frame.ByFrame && frame.Graph is { } graph
-            && graph.Values.GetValueOrDefault(Stat.DamagePlusPctForEachTrapAndMineActive) != 0)
+            && graph.Values.GetValueOrDefault(PassiveBuffAuras.PerfectCrimeDamage) != 0)
             InvalidatePlayerStatSources(player);
     }
 

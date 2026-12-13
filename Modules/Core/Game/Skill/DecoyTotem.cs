@@ -236,7 +236,7 @@ public static partial class Game
         {
             if (range.IsZero) return range;
             if (type == DamageType.Physical)
-                return range.Scale(1 - Math.Clamp(totem.PhysicalDamageReductionPct, 0, 90) / 100d);
+                return range.Scale(1 - Math.Clamp(totem.PhysicalDamageReductionPct + GuardianAt(player, totem.At, now).Reduction, 0, 90) / 100d);
             int resistance = variety is null ? 0 : Monsters.BaseResistance(variety, totem.Level, type) ?? 0;
             if (DamageTypes.IsElemental(type)) resistance += eleResBonus;
             var (added, maximum) = type switch

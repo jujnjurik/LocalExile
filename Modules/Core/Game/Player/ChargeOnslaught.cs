@@ -19,13 +19,13 @@ public static partial class Game
         bool source = CurrentGameWork && !player.Closed && !player.LeavingArea && !player.RageRetired && player.PlayerLife > 0
             && (Get(Stat.BaseShouldHaveOnslaughtFromStat) != 0
                 || SourceOnslaughtPredicates.Any(row => Get(row.Stat) != 0 && captured.GetValueOrDefault(row.Condition)));
-        bool onslaught = source || captured.GetValueOrDefault("independent_onslaught");
+        bool onslaught = source || GuardianOnslaught(player) || captured.GetValueOrDefault("independent_onslaught");
         return WithFlags(captured, ("source_onslaught", source), ("_while_have_onslaught", onslaught), ("_while_onslaught_is_active", onslaught));
     }
 
     public static bool ChargeOnslaughtActive(Player player) => CurrentGameWork && !player.Closed
         && !player.LeavingArea && !player.RageRetired && player.PlayerLife > 0
-        && player.StatSourcesCache?.Key.Flags?.GetValueOrDefault("source_onslaught") == true;
+        && (player.StatSourcesCache?.Key.Flags?.GetValueOrDefault("source_onslaught") == true || GuardianOnslaught(player));
 
     public static IEnumerable<UtilityFlasks.Source> ChargeOnslaughtSources(Player player, Func<uint, int> character) =>
         ChargeOnslaughtActive(player) && ItemsFor(player).Onslaught is { } onslaught

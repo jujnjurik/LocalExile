@@ -92,6 +92,14 @@ public static class PassiveBuffAuras
     const string OneStepAheadTemplate = "OneStepAheadEffects";
     const string MeasuredRetaliationTemplate = "MeasuredRetaliationBleedWeakening";
     const string MoreThanSkillTemplate = "MoreThanSkillPostBlockEffects";
+    public static readonly uint GuardianSpeed = Stat.Of("league_guardian_speed");
+    public static readonly uint GuardianArea = Stat.Of("league_guardian_area");
+    public static readonly uint GuardianEnemyRadius = Stat.Of("league_guardian_enemy_radius");
+    public static readonly uint GuardianMore = Stat.Of("league_guardian_more");
+    public static readonly uint GuardianThreshold = Stat.Of("league_guardian_onslaught_threshold");
+    public static readonly uint GuardianReduction = Stat.Of("league_guardian_reduction_per_aura");
+    public static readonly uint CrusadeDamage = Stat.Of("league_crusade_damage_final");
+    public static readonly uint PerfectCrimeDamage = Stat.Of("league_damage_per_live_trap_mine");
     const string CalculatedRiskTemplate = "CalculatedRiskEffects";
     public static readonly uint ManaAreaCap = Stat.Of("area_of_effect_from_unreserved_mana_cap_%");
     public static readonly uint ManaCostFinal = Stat.Of("passive_mana_cost_+%_final");
@@ -117,7 +125,7 @@ public static class PassiveBuffAuras
 
     static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate, AreaRollTemplate, GroundTemplate,
         ManaAreaTemplate, BrandRateTemplate, ShieldRadiusTemplate, OneStepAheadTemplate, MeasuredRetaliationTemplate,
-        MoreThanSkillTemplate, CalculatedRiskTemplate];
+        MoreThanSkillTemplate, CalculatedRiskTemplate, "PerfectCrimeDamage", "GuardianSpeedArea", "GuardianCrusade", "GuardianAuraReduction"];
 
     // On the player and his allies within the radius.
     static readonly HashSet<string> AllyAuraTemplates =
@@ -361,6 +369,14 @@ public static class PassiveBuffAuras
                             (MoreThanSkillAttackDamageLuckyIfBlocked, values[1]),
                             (MoreThanSkillIgnorePhysicalReductionIfBlocked, values[2]),
                         ]);
+                else if (id == "GuardianSpeedArea" && values.Length == 3)
+                    aura = new(row, id, (ushort)definition, 0, [], [(GuardianSpeed, values[0]), (GuardianArea, values[1]), (GuardianEnemyRadius, values[2])]);
+                else if (id == "GuardianCrusade" && values.Length == 2)
+                    aura = new(row, id, (ushort)definition, 0, [], [(GuardianMore, values[0]), (GuardianThreshold, values[1])]);
+                else if (id == "GuardianAuraReduction" && values.Length == 1)
+                    aura = new(row, id, (ushort)definition, 0, [], [(GuardianReduction, values[0])]);
+                else if (id == "PerfectCrimeDamage" && values.Length == 1)
+                    aura = new(row, id, (ushort)definition, 0, [], [(PerfectCrimeDamage, values[0])]);
                 else if (id == CalculatedRiskTemplate && values.Length == 2)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
                         [.. t.Ints("__col4")], [

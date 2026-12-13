@@ -173,6 +173,7 @@ public static partial class Game
         Add(Stat.BaseEvasionRating, bonus.Evasion); Add(Stat.GraceAuraEvasionRatingPlusPctFinal, bonus.EvasionMorePct);
         auraTime = AreaTime(player);
         at = body?.Walk.Position(auraTime) ?? player.Walk.Position(auraTime);
+        GuardianAt(player, at, auraTime).Apply(values, minion: true);
         if (player.PlayerLife > 0 && !InTown(player)
             && (body is null || Dist(at, player.Walk.Position(auraTime)) <= AuraCatalog.BaseRadius))
         {

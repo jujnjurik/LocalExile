@@ -192,6 +192,7 @@ public static partial class Game
             IncomingResourceDefences.HandOverHitMoreStat(Stat.TricksterHitDamageTakenPlusPctFinal),
             IncomingResourceDefences.HandOverOverTimeMoreStat(Stat.TricksterDamageOverTimeTakenPlusPctFinal),
             IncomingResourceDefences.HandOverFinalTaken([WindWardDamageTakenFinalStat, Stat.MarauderHiddenAscendancyDamageTakenPlusPctFinal]),
+            GameEvents.PlayerStatSources.Add(owner, WithGuardianStats),
             GameEvents.PlayerStatSources.Add(owner, WithAscendancyBuffStats),
             GameEvents.AreaTick.Add(owner, GameEvents.Always(TickAscendancyBuffs)),
             GameEvents.SkillCast.Add(owner, (player, _, _, _, _) =>
@@ -775,7 +776,9 @@ public static partial class Game
     /// <paramref name="now"/>.</summary>
     public static void StepAscendancyBuffsLocked(Player player, double now)
     {
-        if (player.Closed || player.LeavingArea || !NeedsAscendancyTick(player)) return;
+        if (player.Closed || player.LeavingArea) return;
+        StepGuardian(player, now);
+        if (!NeedsAscendancyTick(player)) return;
 
         if (!AscendancyBuffStates.TryGetValue(player, out var state))
         {
@@ -1014,7 +1017,7 @@ public static partial class Game
 
     static Task TickAscendancyBuffs(Player player, double dt)
     {
-        if (!CurrentGameWork || player.Closed || player.LeavingArea || !NeedsAscendancyTick(player))
+        if (!CurrentGameWork || player.Closed || player.LeavingArea || (!NeedsAscendancyTick(player) && !NeedsGuardianTick(player)))
             return Task.CompletedTask;
         return Send(player, [], null, atGate: () =>
         {
@@ -1026,6 +1029,7 @@ public static partial class Game
 
     public static void ForgetAscendancyBuffs(Player player)
     {
+        GuardianStates.Remove(player);
         if (!AscendancyBuffStates.TryGetValue(player, out var state)) return;
         if (state.HeartstopperShownPhase == 1) player.Area.Buffs.Clear(player.Id, HeartstopperHitBuffRow, player.Id);
         else if (state.HeartstopperShownPhase == 2) player.Area.Buffs.Clear(player.Id, HeartstopperDotBuffRow, player.Id);

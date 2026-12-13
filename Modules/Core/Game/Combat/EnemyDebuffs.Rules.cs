@@ -512,9 +512,11 @@ public static partial class Game
         if (StatOf(playerStats, Stat.NearbyEnemiesAreIntimidatedWhileYouHaveRage) > 0
             && StatOf(playerStats, Stat.CurrentRage) > 0)
             intimidateRadius = Math.Max(intimidateRadius, 60);
+        int guardianRadius = StatOf(playerStats, PassiveBuffAuras.GuardianEnemyRadius);
+        intimidateRadius = Math.Max(intimidateRadius, guardianRadius);
         if (intimidateRadius > 0)
             auras.Add(new(0, "NearbyEnemiesAreIntimidatedUnique__1", IntimidatedBuffRow, intimidateRadius, [3], []));
-        if (DynamicScalingStats.NearbyUnnerveRadius(playerStats) is int unnerveRadius and > 0)
+        if (Math.Max(guardianRadius, DynamicScalingStats.NearbyUnnerveRadius(playerStats)) is int unnerveRadius and > 0)
             auras.Add(new(0, "NearbyEnemiesAreUnnervedUnique__1", UnnervedBuffRow, unnerveRadius, [3], []));
         bool alive = player.PlayerLife > 0;
         int crushRage = playerStats.GetValueOrDefault(Stat.NearbyEnemiesAreCrushedWhileYouHaveXRage);
