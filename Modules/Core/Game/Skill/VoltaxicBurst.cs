@@ -254,7 +254,7 @@ public static partial class Game
         {
             if (!Active || !current()) return;
             var placed = placement.Device;
-            var initialCaster = placed.Offense?.Caster ?? CharacterPlayerStats(Player);
+            var initialCaster = WithLiveTrapMineDamage(Player, placed.Offense?.Caster, CharacterPlayerStats(Player), ProjectileWorldTime(Player));
             double delay = VoltaxicBurstDelaySeconds(Player, placed.Effect, placed.Own, initialCaster);
             long due = Runtime.Now + ProjectileRuntime.Time(delay);
             ulong castId = RegisterVoltaxicBurstCast(Player, placed.Id, placed.Skill, placed.Effect, Runtime.Now, due, syncClient: false);
@@ -264,12 +264,12 @@ public static partial class Game
                         syncClient: false, out int remainingStacks))
                     return;
                 if (!Active || !current()) return;
-                var caster = placed.Offense?.Caster ?? CharacterPlayerStats(Player);
+                double now = ProjectileWorldTime(Player);
+                var caster = WithLiveTrapMineDamage(Player, placed.Offense?.Caster, CharacterPlayerStats(Player), now);
                 var centre = VoltaxicBurstTargetsCursor(caster) ? aim : placed.At;
                 int radius = VoltaxicBurstRadius(Player, placed.Effect, placed.Own, caster);
                 double totalMore = placement.DamageMore * VoltaxicBurstStackMore(remainingStacks, placed.Own);
                 Effect(centre.X, centre.Y, VoltaxicBurstAo, ProjectileRuntime.Time(VoltaxicBurstArtSeconds), radius);
-                double now = ProjectileWorldTime(Player);
                 var supports = SupportedSkill(Player, placed.Skill).Supports;
                 PlacedAreaDamageLocked(Player, placed, centre, radius, now, totalMore, currentSkill: true,
                     spellDamage: true, spatialSpell: true,

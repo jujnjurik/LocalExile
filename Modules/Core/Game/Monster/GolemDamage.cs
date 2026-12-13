@@ -248,7 +248,8 @@ public static partial class Game
             additionalCritical: BrittleCriticalChance(m, now), baseCritPermyriad: baseCrit)
             .Scale(source.Ailments.ChillDamageDealtFactor(now) * SappedDamageFactor(source, now)
                 * TauntedHitAgainstMinion(player, attacker, source, g, now) * SigilEnemyDamageFactor(player, source, now)
-                * PlaguebringerEnemyDamageFactorLocked(player, source, now));
+                * PlaguebringerEnemyDamageFactorLocked(player, source, now)
+                * BleedWeakenedDamageFactor(player, source, now));
         if (!reflectedPhysical && source.Ignites.ActivePhysicalConversion(now) is > 0 and var conversion)
             rolled = rolled.Convert(DamageStats.Conversion(
                 new Dictionary<uint, int> { [Stat.BasePhysicalDamagePctToConvertToFire] = conversion }, Stats, attack: true));

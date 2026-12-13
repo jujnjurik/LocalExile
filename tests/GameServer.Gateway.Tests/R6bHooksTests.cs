@@ -276,10 +276,11 @@ public sealed class R6bHooksTests
 
         int StatWith(Dictionary<uint, int> map, uint key) => map.GetValueOrDefault(key);
 
-        // 1. 112% action speed minimum under slow, chill, Temporal Chains, and Freeze; >112% preserved; collisions behave like 16787.
+        // 1. 112% action speed minimum under slow, chill, Temporal Chains, and Freeze; >112% preserved; boolean 16787 stays 90%.
         var floor112 = new Dictionary<uint, int>
         {
-            [Stat.ActionSpeedIsAtLeast90Pct] = 112,
+            [Stat.ActionSpeedIsAtLeast90Pct] = 1,
+            [PassiveBuffAuras.ActionSpeedMinimumPct] = 112,
             [Stat.ActionSpeedMinusPct] = 25,
             [Stat.TemporalChainsActionSpeedPlusPctFinal] = -20,
         };
@@ -304,7 +305,8 @@ public sealed class R6bHooksTests
         // Action speed > 112% is preserved (Tailwind base 8% via ActionSpeedMinusPct = -8 + Haste 15% = 1.23).
         var faster = new Dictionary<uint, int>
         {
-            [Stat.ActionSpeedIsAtLeast90Pct] = 112,
+            [Stat.ActionSpeedIsAtLeast90Pct] = 1,
+            [PassiveBuffAuras.ActionSpeedMinimumPct] = 112,
             [Stat.HasTailwind] = 1,
             [Stat.ActionSpeedMinusPct] = -8,
             [Stat.ActionSpeedPlusPctWhileAffectedByHaste] = 15,
@@ -321,7 +323,7 @@ public sealed class R6bHooksTests
             [Stat.BaseChanceToIgnitePct] = 100,
             [Stat.BaseChaosDamageToDealPerMinute] = 600,
         };
-        var tricksterStats = new Dictionary<uint, int>(baseStats) { [Stat.TricksterDamageOverTimePlusPctFinal] = 25 };
+        var tricksterStats = new Dictionary<uint, int>(baseStats) { [PassiveBuffAuras.LeagueDamageOverTimeMorePct] = 25 };
         var bothStats = new Dictionary<uint, int>(tricksterStats) { [Stat.CombinedAllDamageOverTimePlusPctFinal] = 30 };
 
         var physRaw = Hit(DamageType.Physical, 100);

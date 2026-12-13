@@ -208,6 +208,9 @@ public static partial class Game
         if (playerOwned)
         {
             InflictedLocked(player, target, AilmentType.Bleed, now + settings.Seconds / target.Bleeds.ExpiryRate);
+            var bleedOwnerStats = playerStats ?? StatSourceValues(player);
+            target.SetSourceValue(player.Id, BleedAppliedEnemyDamagePctKey,
+                bleedOwnerStats.GetValueOrDefault(PassiveBuffAuras.BleedAppliedEnemyDamageFinalPct));
             if (target.Hostile) player.RecentEvents.Record(StatConditions.BledEnemy, now);
             if (player.Pools.ChillsUnchilledEnemiesOnBleed
                 && target.Ailments.Magnitude(MonsterElementalAilments.Kind.Chill, now) == 0)
@@ -253,6 +256,28 @@ public static partial class Game
         await SendDotBuff(player, packets, log);
     }
 
+
+    const string BleedAppliedEnemyDamagePctKey = "bleed_applied_enemy_damage_pct";
+
+    /// <summary>Multiplier on a bleeding monster's outgoing damage from Measured Retaliation's hidden weakening debuff:
+    /// <c>1.0</c> without an active debuff from an alive owner in the same area whose bleed is still running.</summary>
+    internal static double BleedWeakenedDamageFactor(Player viewer, SpawnedMonster m, double now)
+    {
+        if (!m.Hostile || !m.HasSourceValues || !m.Bleeds.IgnitedAt(now)) return 1.0;
+        int best = 0;
+        foreach (var (source, pct) in m.SourceValues(BleedAppliedEnemyDamagePctKey))
+        {
+            if (pct >= best) continue;
+            if (!m.SourceMarked(source, InflictedKeys[(int)AilmentType.Bleed], now)) continue;
+            var owner = source == viewer.Id ? viewer : viewer.Instance?.Player(source);
+            if (owner is not { PlayerLife: > 0, Closed: false, LeavingArea: false }
+                || !ReferenceEquals(owner.Area, viewer.Area))
+                continue;
+            int current = PlayerStat(owner, PassiveBuffAuras.BleedAppliedEnemyDamageFinalPct);
+            if (current < 0) best = Math.Min(best, Math.Max(pct, current));
+        }
+        return best < 0 ? Math.Max(0, 1 + best / 100.0) : 1.0;
+    }
 
     public static string BleedingLog(uint id, SpawnedMonster target, bool critical, double now) =>
         $"monster 0x{id:x} ({target.Label}) bleeding{(critical ? " from a critical hit" : "")} for {target.Bleeds.Until - now:0.##} s";

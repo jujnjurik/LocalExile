@@ -23,6 +23,8 @@ public sealed class PlacedSkills
         public int TrapRepeatChance { get; init; }
         // Nonzero from the first successful repeat roll until this trap is retired.
         public double TrapRearmAt;
+        // True while this trap/mine is currently executing its trigger or detonation; excluded from active counts.
+        public bool Triggering;
         public int Chain;
         public double LandAt;
         public bool Landed = true;
@@ -30,6 +32,20 @@ public sealed class PlacedSkills
         public double TriggerRadius = 10;
     }
     public readonly Dictionary<uint, Placed> All = [];
+    public int LastObservedActiveCount = -1;
+
+    /// <summary>Live traps and mines currently active on the field at <paramref name="now"/>, excluding any currently
+    /// triggering, re-arming after a trigger repeat, or re-arming after a Skitterbot trigger.</summary>
+    public int ActiveTrapMineCount(double now)
+    {
+        int count = 0;
+        foreach (var placed in All.Values)
+            if (!placed.Triggering
+                && (placed.TrapRearmAt == 0 || now >= placed.TrapRearmAt)
+                && (!placed.SkitterTriggered || now >= placed.Armed))
+                count++;
+        return count;
+    }
     public sealed record Ground(uint Object, ushort Source, (int X, int Y) At, double Radius,
         double DamagePerSecond, double Until, double Created)
     {

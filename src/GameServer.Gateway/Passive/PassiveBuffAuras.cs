@@ -89,14 +89,25 @@ public static class PassiveBuffAuras
     const string ManaAreaTemplate = "ManaAreaCapAndCost";
     const string BrandRateTemplate = "BrandRateAfterAttachedDuration";
     const string ShieldRadiusTemplate = "ReservedManaShieldRadius";
+    const string OneStepAheadTemplate = "OneStepAheadEffects";
+    const string MeasuredRetaliationTemplate = "MeasuredRetaliationBleedWeakening";
     public static readonly uint ManaAreaCap = Stat.Of("area_of_effect_from_unreserved_mana_cap_%");
     public static readonly uint ManaCostFinal = Stat.Of("passive_mana_cost_+%_final");
     public static readonly uint BrandElapsedPct = Stat.Of("brand_attached_duration_elapsed_threshold_%");
     public static readonly uint BrandRateFinal = Stat.Of("brand_activation_rate_+%_final_after_threshold");
     public static readonly uint ReservedManaShieldRadius = Stat.Of("reserved_mana_granted_as_energy_shield_radius");
 
+    /// <summary>Server stat carrying an integer percentage action-speed minimum override (e.g. 112); 0 leaves baseline rules.</summary>
+    public static uint ActionSpeedMinimumPct => Stat.Of("action_speed_minimum_pct");
+
+    /// <summary>Server stat carrying league-only more Damage over Time% from BuffTemplates carriers.</summary>
+    public static uint LeagueDamageOverTimeMorePct => Stat.Of("league_damage_over_time_+%_final");
+
+    /// <summary>Server stat carrying the hidden outgoing-damage modifier applied to enemies bleeding from the owner.</summary>
+    public static uint BleedAppliedEnemyDamageFinalPct => Stat.Of("bleed_applied_enemy_damage_+%_final");
+
     static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate, AreaRollTemplate, GroundTemplate,
-        ManaAreaTemplate, BrandRateTemplate, ShieldRadiusTemplate];
+        ManaAreaTemplate, BrandRateTemplate, ShieldRadiusTemplate, OneStepAheadTemplate, MeasuredRetaliationTemplate];
 
     // On the player and his allies within the radius.
     static readonly HashSet<string> AllyAuraTemplates =
@@ -249,10 +260,19 @@ public static class PassiveBuffAuras
 
     public static Dictionary<uint, int> WithSelfBuffs(Dictionary<uint, int> stats, IEnumerable<ushort> nodes, bool ruthless)
     {
-        static void Merge(Dictionary<uint, int> target, Aura buff)
+        uint actionMin = ActionSpeedMinimumPct;
+        uint bleedWeaken = BleedAppliedEnemyDamageFinalPct;
+        void Merge(Dictionary<uint, int> target, Aura buff)
         {
             foreach (var (key, value) in buff.Stats)
-                target[key] = (int)Math.Clamp((long)target.GetValueOrDefault(key) + value, int.MinValue, int.MaxValue);
+            {
+                if (key == actionMin)
+                    target[key] = Math.Max(target.GetValueOrDefault(key), value);
+                else if (key == bleedWeaken)
+                    target[key] = Math.Min(target.GetValueOrDefault(key), value);
+                else
+                    target[key] = (int)Math.Clamp((long)target.GetValueOrDefault(key) + value, int.MinValue, int.MaxValue);
+            }
         }
         foreach (var buff in SelfBuffsFor(nodes, ruthless))
             Merge(stats, buff);
@@ -318,6 +338,12 @@ public static class PassiveBuffAuras
                 else if (id == ShieldRadiusTemplate && values.Length == 1)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
                         [.. t.Ints("__col4")], [(ReservedManaShieldRadius, values[0])]);
+                else if (id == OneStepAheadTemplate && values.Length == 2)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(ActionSpeedMinimumPct, values[0]), (LeagueDamageOverTimeMorePct, values[1])]);
+                else if (id == MeasuredRetaliationTemplate && values.Length == 1)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(BleedAppliedEnemyDamageFinalPct, values[0])]);
                 // A template whose values do not line up with its definition's stats is left out rather than misapplied.
                 else if (granted.Length == values.Length)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),

@@ -222,7 +222,8 @@ public static partial class Game
             totem.Life, totem.MaxLife, random,
             out bool critical, now: now, cannotCrit: MonsterAttackCannotCrit(player, attacker, attack));
         double incoming = multiplier * SappedDamageFactor(attacker, now)
-            * TauntedDamageAgainstFactor(player, attackerId != 0 ? attackerId : attacker.ObjectId, attacker, totem, now);
+            * TauntedDamageAgainstFactor(player, attackerId != 0 ? attackerId : attacker.ObjectId, attacker, totem, now)
+            * BleedWeakenedDamageFactor(player, attacker, now);
         if (incoming != 1) rolled = rolled.Scale(incoming);
         // Totems/Totem.ot (the variety's base type) has -80% inherent damage taken. Its elemental and chaos resistances
         // are from MonsterTypes.

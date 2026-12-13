@@ -3754,7 +3754,8 @@ public static partial class Game
             * SigilEnemyDamageFactor(player, m, now)
             * PlaguebringerEnemyDamageFactorLocked(player, m, now)
             * TauntedDamageAgainstFactor(player, id, m, player, now)
-            * EnemyAuraHitDamageFactorLocked(player, m, here, now);
+            * EnemyAuraHitDamageFactorLocked(player, m, here, now)
+            * BleedWeakenedDamageFactor(player, m, now);
         if (lessened < 1) (rolled, baseHit) = (rolled.Scale(lessened), baseHit.Scale(lessened));
         double eleAuraFactor = EnemyAuraElementalDamageFactorLocked(player, m, here, now);
         if (eleAuraFactor < 1)

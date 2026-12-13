@@ -35,11 +35,12 @@ public static class DamageStats
     /// (multiplicative across independent stat keys; applied once in SkillDotMore, DeathsOath, and AilmentPanelStats).</summary>
     public static double DamageOverTimeMore(Func<uint, int> get) =>
         More(Stat.CombinedAllDamageOverTimePlusPctFinal, get)
-        * More(Stat.TricksterDamageOverTimePlusPctFinal, get);
+        * More(PassiveBuffAuras.LeagueDamageOverTimeMorePct, get);
 
     public static double SkillDotMore(DamageType type, Func<uint, int> get) =>
         EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * QuillRainMore(get)
-        * KilledRecentlyMore(get) * DamageOverTimeMore(get);
+        * KilledRecentlyMore(get) * DamageOverTimeMore(get)
+        * (type == DamageType.Physical ? More(Stat.CombinedPhysicalDamageOverTimePlusPctFinal, get) : 1);
     public static double EssenceSkillDotMore(DamageType type, Func<uint, int> get) =>
         Math.Max(0, 1 + get(Stat.EssenceSupportDamageOverTimePlusPctFinal) / 100d)
         * ((DamageTypes.HistoryOf(type) & DamageTypeHistory.Elemental) != 0
