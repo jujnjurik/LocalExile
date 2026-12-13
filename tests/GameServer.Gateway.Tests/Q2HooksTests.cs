@@ -8,6 +8,22 @@ namespace GameServer.Gateway.Tests;
 [Collection("Gateway")]
 public sealed class Q2HooksTests
 {
+    static Item MakeItemWithMods(string baseId, params string[] modIds)
+    {
+        var baseType = Program.Items.Find(baseId) ?? throw new InvalidOperationException($"Missing base {baseId}");
+        var mods = modIds.Select(id =>
+        {
+            var mod = Program.Items.Mods.ById(id) ?? throw new InvalidOperationException($"Missing mod {id}");
+            return new ItemMod(ModSection.Explicit, mod.Hash, mod.Stats.Select(s => s.Min).ToArray());
+        }).ToArray();
+        return ItemCatalog.Create(baseType) with
+        {
+            Rarity = ItemRarity.Unique,
+            Identified = true,
+            Mods = mods,
+        };
+    }
+
     static readonly (string Name, Action<SpawnedMonster, double> Apply)[] Ailments =
     [
         ("Ignited", (m, now) => m.Ignites.TryApply(new MonsterIgnites.Settings(100, 40, 40, 40, 40, 4), false, now, 0, false, new Random(1), out _)),
@@ -409,6 +425,119 @@ public sealed class Q2HooksTests
         {
             Game.AreaUpdateContext.Value = prev;
         }
+    }
+
+    [Theory]
+    [InlineData(false, false, false, 9999, 100)]
+    [InlineData(false, false, false, 0, 150)]
+    [InlineData(false, true, true, 9999, 150)]
+    [InlineData(false, true, true, 0, 225)]
+    [InlineData(true, false, false, 0, 150)]
+    [InlineData(true, true, false, 0, 230)]
+    [InlineData(true, true, false, 1400, 100)]
+    [InlineData(true, true, true, 1400, 345)]
+    [InlineData(true, true, true, 1600, 150)]
+    public async Task Pustule_fixed_hit_respects_raw_crit_base_and_burning(bool risk, bool burning,
+        bool shocked, int roll, int expected)
+    {
+        using var fixture = new Q1HooksTests.Fixture(new(), new FixedRoll(roll));
+        var player = fixture.Player;
+        // SupportedCriticalChanceFor reads the pooled increase, while target modifiers read the stat source.
+        player.Pools = player.Pools with { SpellCriticalStrikeChancePct = 100 };
+        player.Walk.Teleport(100, 100, 0);
+        ushort skill = fixture.Equip(("Ice Nova", 1)).Single();
+        using var sub = GameEvents.PlayerStatSources.Add("Game", (p, stats) =>
+        {
+            var copy = new Dictionary<uint, int>(stats) { [Stat.CriticalStrikeChancePlusPct] = 100 };
+            if (risk)
+            {
+                copy[PassiveBuffAuras.CalculatedRiskCritChanceVsShocked] = 120;
+                copy[PassiveBuffAuras.CalculatedRiskCritMultiVsBurning] = 80;
+            }
+            return copy;
+        });
+        double now = Game.AreaTime(player);
+        var target = HostileMonster(player, 7100);
+        if (burning) Ailments[0].Apply(target, now);
+        if (shocked) Ailments[2].Apply(target, now);
+        var gem = new Game.SupportedGem(Program.Skills.EffectRow(Game.StalkingPustuleEffect), 1, 0, [],
+            new Dictionary<uint, int> { [Stat.SpellMinimumBaseChaosDamage] = 100, [Stat.SpellMaximumBaseChaosDamage] = 100 });
+        var session = Game.ProjectilesFor(player);
+        try
+        {
+            var stats = Game.CharacterPlayerStats(player);
+            Assert.Equal(risk && shocked ? 1920 : 600,
+                Game.CalculatedRiskChance(player, target, 600, stats, gem.Stats, true, now, rawBase: true));
+            Game.ApplyStalkingPustuleOrbHitLocked(player, session, skill, gem, (100, 100), 30, now);
+            Assert.Equal(expected, 10000 - (int)target.Life);
+        }
+        finally { session.Invalidate(); await session.OutputCompleted; }
+    }
+
+    [Theory]
+    [InlineData(Game.DeathWishEffect)]
+    [InlineData(Game.VoidShotEffect)]
+    [InlineData(Game.ElementalWardingEffect)]
+    public async Task Item_skill_life_loss_uses_burning_multiplier_only_with_risk(string effect)
+    {
+        async Task<int> Hit(bool risk, bool burning, int roll = 0)
+        {
+            using var fixture = new Q1HooksTests.Fixture(new(), new FixedRoll(roll));
+            var p = fixture.Player;
+            p.Walk.Teleport(100, 100, 0);
+            ushort skill = fixture.Equip(("Ice Nova", 1)).Single();
+            p.Pools = p.Pools with { AttackCriticalStrikeChance = 500 };
+            if (effect == Game.ElementalWardingEffect)
+            {
+                var items = Game.ItemsOf(p);
+                items.Change(PlayerInventories.Weapon1, items.Items(PlayerInventories.Weapon1).Single().Id,
+                    _ => MakeItemWithMods(
+                        "Metadata/Items/Weapons/TwoHandWeapons/TwoHandMaces/TwoHandMace6",
+                        "OnHitWhileCursedTriggeredCurseNovaUnique__1"));
+                skill = Game.GemSkillEffects(p).Single(g => Program.Skills.EffectId(g.Effect) == effect).Id;
+            }
+            using var sub = GameEvents.PlayerStatSources.Add("Game", (_, stats) =>
+                risk ? new Dictionary<uint, int>(stats) { [PassiveBuffAuras.CalculatedRiskCritMultiVsBurning] = 80 } : stats);
+            var session = Game.ProjectilesFor(p);
+            try
+            {
+                double now = Game.AreaTime(p);
+                var target = HostileMonster(p, 7200);
+                if (burning) Ailments[0].Apply(target, now);
+                var gem = new Game.SupportedGem(Program.Skills.EffectRow(effect), 1, 0, [],
+                    new Dictionary<uint, int> { [Stat.SpellMinimumBaseFireDamage] = 100, [Stat.SpellMaximumBaseFireDamage] = 100 });
+                p.Frames.GetType().GetProperty("Rng")!.SetValue(p.Frames, new Random(17));
+                if (effect == Game.DeathWishEffect)
+                {
+                    // Zero maximum life isolates the spell from the separate corpse explosion.
+                    var body = new SpawnedMonster("golem", new(100, 100, 0), 0, 0, 1)
+                        { ObjectId = 901, Hostile = false, Life = 1, MaxLife = 0 };
+                    p.Area.Monsters[901] = body;
+                    p.Golems.All[901] = new(901, body, Game.GolemData.Find("SummonStoneGolem")!, skill);
+                    Assert.Equal(1, Game.DetonateDeathWishMinionsLocked(p, skill, gem, [901], 1, now));
+                }
+                else if (effect == Game.VoidShotEffect)
+                    Assert.Equal(1, Game.ApplyWeaponAreaTriggerHitLocked(p, session, skill, gem, (100, 100), 30, now,
+                        AttackHand.Main, "Void Shot"));
+                else
+                {
+                    uint host = Game.SupportedSkill(p, skill).WornGrant!.Value.Host;
+                    await Game.AddPlayerDebuff(p, 79, target.ObjectId, new Dictionary<uint, int> { [Stat.PhysicalDamageTakenPlusPct] = 20 }, 10);
+                    Assert.True(Game.ReleaseElementalWardingLocked(p, session, skill, host, (100, 100), now));
+                }
+                return 10000 - (int)target.Life;
+            }
+            finally { session.Invalidate(); await session.OutputCompleted; }
+        }
+
+        int baseline = await Hit(false, false, 9999);
+        Assert.InRange(baseline, 1, 4000);
+        Assert.Equal(baseline, await Hit(false, true, 9999));
+        // Beta already applies ordinary critical damage through ApplyItemHitLocked.
+        Assert.Equal(DamageModel.CriticalDamage(baseline, 150), await Hit(false, false));
+        Assert.Equal(DamageModel.CriticalDamage(baseline, 150), await Hit(false, true));
+        Assert.Equal(DamageModel.CriticalDamage(baseline, 150), await Hit(true, false));
+        Assert.Equal(DamageModel.CriticalDamage(baseline, 230), await Hit(true, true));
     }
 
     sealed class BlockRoll : Random

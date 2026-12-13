@@ -171,10 +171,11 @@ public static partial class Game
         var skill = SupportedSkill(player, skillId);
         var ownerStats = CharacterPlayerStats(player);
         var caster = TotemCasterStats(ownerStats);
+        if (totem) SetTotemCrusade(player, origin, caster);
         var blind = BlindHitInput.Capture(caster, skill.Stats);
         var stats = MergeSkillStats(caster, skill.Stats);
         int Get(uint name) => GolemStat(stats, name);
-        var inputs = SupportedHitInputsFor(player, skillId, area: false, totem: totem);
+        var inputs = SupportedHitInputsFor(player, skillId, area: false, totem: totem, totemAt: totem ? origin : null);
         if (inputs is null) return;
         var damageContext = new SkillDamageContext(SkillHitKind.Spell, caster);
         var hit = damageContext.Hit(SupportedHitFrom(inputs, suppress: false));

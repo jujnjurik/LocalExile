@@ -1271,7 +1271,7 @@ public static partial class Game
     // (TotemCasterStats: Ancestral Bond's "no damage yourself" is the owner's, not the totem's), in the Arc totem's steps
     // (ArcTotems.cs): block, crit, penetration, the 0x1af, ailments. The totem's kills give the player their experience
     // but are not his for his on-kill effects.
-    static void ReleaseTotemNova(Player player, ProjectileSession session, TotemState.Totem totem, int radius,
+    internal static void ReleaseTotemNova(Player player, ProjectileSession session, TotemState.Totem totem, int radius,
         ushort sequence, int? ringArt = null) =>
         TotemNovaLocked(player, session, totem, totem.At, radius, sequence, ringArt: ringArt);
 
@@ -1288,10 +1288,11 @@ public static partial class Game
         var skill = capturedGem ?? SupportedSkill(player, totem.SkillId);
         uint? sourceLife = SkillsFor(player).EffectId(skill.Effect) is CorpseBodyswapEffect or BodyswapSacrificeEffect ? totem.MaxLife : null;
         if (SupportedHitInputsFor(player, totem.SkillId, area: true, totem: true,
-                capturedGem: capturedGem, projectileTotemLife: sourceLife) is not { } inputs) return;
+                capturedGem: capturedGem, projectileTotemLife: sourceLife, totemAt: totem.At) is not { } inputs) return;
         if (baseChaos > 0) inputs = inputs with { Raw = inputs.Raw.Add(GameServer.Core.World.DamageType.Chaos, new(baseChaos, baseChaos)) };
         var ownerStats = CharacterPlayerStats(player);
         var caster = TotemCasterStats(ownerStats);
+        SetTotemCrusade(player, totem.At, caster);
         bool attack = SkillsFor(player).IsAttack(skill.Effect);
         var damageContext = new SkillDamageContext(attack ? SkillHitKind.Attack : SkillHitKind.Spell, caster);
         var hit = damageContext.Hit(SupportedHitFrom(inputs, suppress: false));

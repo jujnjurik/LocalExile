@@ -72,7 +72,7 @@ public static partial class Game
         });
     }
 
-    static void ApplyStalkingPustuleOrbHitLocked(Player player, ProjectileSession session, ushort skillId,
+    internal static void ApplyStalkingPustuleOrbHitLocked(Player player, ProjectileSession session, ushort skillId,
         SupportedGem gem, (int X, int Y) centre, int radius, double now)
     {
         var playerStats = CharacterPlayerStats(player);

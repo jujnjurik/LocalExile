@@ -1232,7 +1232,7 @@ public static partial class Game
         SupportedAttackTiming(player, skillId, null, clampToTick: true, proxy: false).Increased;
 
     static (double Seconds, int Increased, double More) SupportedAttackTiming(Player player, ushort skillId, SkillCatalog.Unarmed? offHand,
-        bool clampToTick, bool proxy, int? doubleStrikeStages = null, bool startingPair = false)
+        bool clampToTick, bool proxy, int? doubleStrikeStages = null, bool startingPair = false, int auraSpeed = 0)
     {
         var stats = new Dictionary<uint, int>(SupportedStats(player, skillId));
         int Get(uint k) => stats.GetValueOrDefault(k);
@@ -1243,7 +1243,7 @@ public static partial class Game
         if (Stat.AttackSpeedPlusPct is var raw && Stat.MainHandAttackSpeedPlusPct is var final)
         {
             double factor = 1 + InherentAttackSpeedMore(profile, Get) / 100d;
-            int skillSpeed = gem.Stats.GetValueOrDefault(raw) + TaggedAttackAndCastSpeedPct(skills, gem.Effect, Get);
+            int skillSpeed = auraSpeed + gem.Stats.GetValueOrDefault(raw) + TaggedAttackAndCastSpeedPct(skills, gem.Effect, Get);
             if (profile.Claw && IsDualStrike(skills.EffectId(gem.Effect)))
                 skillSpeed += Get(Stat.DualStrikeAttackSpeedPlusPctWhileWieldingClaw);
             if (offHand is not null && skills.RequiresShield(gem.Effect)
@@ -1482,14 +1482,15 @@ public static partial class Game
 
     public static SupportedHitInputs? SupportedHitInputsFor(Player player, ushort skillId, bool? area = null,
         SkillCatalog.Unarmed? weapon = null, IReadOnlyDictionary<ChargeType, int>? charges = null, SupportedGem? capturedGem = null,
-        bool projectile = false, int addedChaos = 0, bool totem = false, uint? projectileTotemLife = null) =>
+        bool projectile = false, int addedChaos = 0, bool totem = false, uint? projectileTotemLife = null,
+        (int X, int Y)? totemAt = null) =>
         SupportedHitInputsFor(player, skillId, area, weapon, charges, capturedGem, projectile, addedChaos, totem,
-            projectileTotemLife, baseExtra: null, meleeSplash: false);
+            projectileTotemLife, baseExtra: null, meleeSplash: false, totemAt: totemAt);
 
     internal static SupportedHitInputs? SupportedHitInputsFor(Player player, ushort skillId, bool? area,
         SkillCatalog.Unarmed? weapon, IReadOnlyDictionary<ChargeType, int>? charges, SupportedGem? capturedGem,
         bool projectile, int addedChaos, bool totem, uint? projectileTotemLife,
-        GameServer.Core.World.DamagePacket? baseExtra = null, bool meleeSplash = false)
+        GameServer.Core.World.DamagePacket? baseExtra = null, bool meleeSplash = false, (int X, int Y)? totemAt = null)
     {
         var gem = capturedGem ?? SupportedSkill(player, skillId);
         bool wildStrike = IsWildStrike(gem.Effect);
@@ -1497,6 +1498,7 @@ public static partial class Game
         if (strikeFollowup) projectile = gem.WildStrikeFollowupElement == GameServer.Core.World.DamageType.Cold;
         if (wildStrike && !strikeFollowup) area ??= false;
         var caster = FinalPlayerStats(player).ToDictionary(v => v.Item1, v => v.Item2);
+        if (totemAt is { } origin) SetTotemCrusade(player, origin, caster);
         var skills = SkillsFor(player);
         bool iceShot = GatewayProjectileSkillProfiles.IsIceShot(skills.EffectId(gem.Effect));
         int manaPool = ManaCostPool(player, gem);

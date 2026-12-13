@@ -349,17 +349,18 @@ public static partial class Game
 
     // Skills with their own target modifiers only need the conditional league increase.
     internal static int CalculatedRiskChance(Player player, SpawnedMonster target, int chance,
-        IReadOnlyDictionary<uint, int> playerStats, IReadOnlyDictionary<uint, int>? skillStats, bool spell, double at)
+        IReadOnlyDictionary<uint, int> playerStats, IReadOnlyDictionary<uint, int>? skillStats, bool spell, double at,
+        bool rawBase = false)
     {
         int increase = playerStats.GetValueOrDefault(PassiveBuffAuras.CalculatedRiskCritChanceVsShocked);
         if (increase == 0 || chance <= 0 || target.Ailments.Magnitude(MonsterElementalAilments.Kind.Shock, at) <= 0)
             return chance;
         var effects = new TargetStateEffects { CritChanceIncreased = increase, CritChanceMoreFactor = 1 };
-        return ApplyTargetCriticalChance(player, chance, playerStats, skillStats, spell, effects);
+        return ApplyTargetCriticalChance(player, chance, playerStats, skillStats, spell, effects, rawBase);
     }
 
     static int ApplyTargetCriticalChance(Player player, int chance, IReadOnlyDictionary<uint, int> playerStats,
-        IReadOnlyDictionary<uint, int>? skillStats, bool spell, in TargetStateEffects effects)
+        IReadOnlyDictionary<uint, int>? skillStats, bool spell, in TargetStateEffects effects, bool rawBase = false)
     {
         long Sum(uint key) => (long)playerStats.GetValueOrDefault(key) + (skillStats?.GetValueOrDefault(key) ?? 0);
         var weapons = WeaponProfileFor(player, activeSet: true);
@@ -369,6 +370,11 @@ public static partial class Game
                 + (weapons.Bow ? Sum(Stat.GlobalCriticalStrikeChancePlusPctWhileHoldingBow) : 0)
                 + (weapons.Shield ? Sum(Stat.CriticalStrikeChanceWhileWieldingShieldPlusPct) : 0)
             : AttackBaseCriticalStrike.IncreasedSum(weapons, Sum);
+        // A fixed spell base has no increases baked in. Add the entire sum once before rounding.
+        if (rawBase)
+            return TargetStateModifiers.CriticalChance(chance, 0,
+                effects with { CritChanceIncreased = baseInc + effects.CritChanceIncreased },
+                CriticalProhibitedBy(playerStats, !spell, skillStats));
         return TargetStateModifiers.CriticalChance(chance, baseInc, in effects,
             CriticalProhibitedBy(playerStats, !spell, skillStats));
     }

@@ -105,24 +105,27 @@ public static partial class Game
         * Math.Max(0, 1 + stats.GetValueOrDefault(Stat.SupportAdditionalTotemDamagePlusPctFinal) / 100d)
         * Math.Max(0, 1 + stats.GetValueOrDefault(Stat.SupportCrabTotemDamagePlusPctFinal) / 100d);
 
-    public static double? TotemCastSeconds(Player player, ushort skill) => TotemCastSeconds(player, skill, 0);
+    public static double? TotemCastSeconds(Player player, ushort skill, (int X, int Y)? at = null) =>
+        TotemCastSeconds(player, skill, 0, at);
 
     static double? TotemCastSeconds(Player player, TotemState.Totem totem, double now) =>
         TotemCastSeconds(player, totem.SkillId,
             AllyArcaneSurges.TryGetValue(totem, out var surge) && surge.Area == player.Area
-                ? StrongestArcaneSurge(surge.Instances, now).CastSpeed : 0);
+                ? StrongestArcaneSurge(surge.Instances, now).CastSpeed : 0, totem.At);
 
-    static double? TotemCastSeconds(Player player, ushort skill, int arcaneSurgeCastSpeed)
+    static double? TotemCastSeconds(Player player, ushort skill, int arcaneSurgeCastSpeed, (int X, int Y)? at)
     {
         var gem = SupportedSkill(player, skill);
-        if (SkillsFor(player).IsAttack(gem.Effect)) return TotemAttackSeconds(player, skill);
         var owner = CharacterPlayerStats(player);
+        int delta = at is { } origin ? TotemSpeedDelta(player, origin, owner) : 0;
+        if (SkillsFor(player).IsAttack(gem.Effect))
+            return SupportedAttackTiming(player, skill, null, clampToTick: true, proxy: true, auraSpeed: delta).Seconds;
         var stats = MergeSkillStats(owner, gem.Stats);
         int Get(uint key) => stats.GetValueOrDefault(key);
         // is_totem describes the placement skill. The proxy casts the underlying spell with its support penalty.
         int Read(uint name) => name == Stat.IsTotem ? 0 : Get(name);
         int speed = FinalCastSpeedPct(Read, player,
-            CastSpeedPct(owner) - GolemStat(owner, Stat.ArcaneSurgeCastSpeedPlusPct)
+            CastSpeedPct(owner) + delta - GolemStat(owner, Stat.ArcaneSurgeCastSpeedPlusPct)
             + GolemStat(gem.Stats, Stat.BaseCastSpeedPlusPct) + Get(Stat.TotemSkillCastSpeedPlusPct) + arcaneSurgeCastSpeed
             + TaggedCastSpeedBonusPct(player, gem.Effect, owner.GetValueOrDefault, gem.Stats.GetValueOrDefault));
         return SpellCastTiming.ForSkill(SkillsFor(player), gem.Effect, speed)?.DurationMilliseconds is int ms

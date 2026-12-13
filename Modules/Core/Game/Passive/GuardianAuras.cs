@@ -31,6 +31,33 @@ public static partial class Game
     static bool GuardianOnslaught(Player player) =>
         GuardianStates.TryGetValue(player, out var state) && state.Received.Onslaught;
 
+    // Owner stats already include the received aura. Replace only its contribution
+    // on the proxy copy, even when the owner moved since the last stat rebuild.
+    static readonly uint ReceivedGuardianSpeed = Stat.Of("league_received_guardian_speed");
+
+    static int TotemSpeedDelta(Player owner, (int X, int Y) at, IReadOnlyDictionary<uint, int> stats)
+    {
+        if (!NeedsGuardianTick(owner) && !stats.ContainsKey(ReceivedGuardianSpeed)) return 0;
+        var grant = GuardianAt(owner, at, AreaTime(owner));
+        int delta = grant.Speed - stats.GetValueOrDefault(ReceivedGuardianSpeed);
+        var flags = owner.StatSourcesCache?.Key.Flags;
+        if (grant.Onslaught != GuardianOnslaught(owner) && flags?.GetValueOrDefault("source_onslaught") != true
+            && flags?.GetValueOrDefault("independent_onslaught") != true && ItemsFor(owner).Onslaught is { } buff)
+        {
+            int Get(uint key) => stats.GetValueOrDefault(key);
+            double effect = Math.Max(0, 1 + (Get(Stat.OnslaughtEffectPlusPct) + BuffEffectOnSelf.Increase(Get)) / 100d);
+            int speed = UtilityFlasks.OnslaughtSources(buff, effect).Where(x => x.Stat == Stat.AttackSpeedPlusPct).Sum(x => x.Value);
+            delta += grant.Onslaught ? speed : -speed;
+        }
+        return delta;
+    }
+
+    static void SetTotemCrusade(Player owner, (int X, int Y) at, Dictionary<uint, int> caster)
+    {
+        if (NeedsGuardianTick(owner) || caster.ContainsKey(PassiveBuffAuras.CrusadeDamage))
+            caster[PassiveBuffAuras.CrusadeDamage] = GuardianAt(owner, at, AreaTime(owner)).More;
+    }
+
     static bool GuardianSource(IReadOnlyDictionary<uint, int>? stats) => stats is not null &&
         (stats.GetValueOrDefault(PassiveBuffAuras.GuardianSpeed) > 0
         || stats.GetValueOrDefault(PassiveBuffAuras.GuardianMore) > 0
@@ -109,6 +136,7 @@ public static partial class Game
         if (grant == default) return sources;
         var merged = new Dictionary<uint, int>(sources);
         grant.Apply(merged, minion: false);
+        if (grant.Speed != 0) merged[ReceivedGuardianSpeed] = grant.Speed;
         return merged;
     }
 }
