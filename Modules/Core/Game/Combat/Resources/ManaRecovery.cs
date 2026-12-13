@@ -62,9 +62,11 @@ public static class ManaRecoveryRules
     {
         int staff = player(Stat.SkillManaCostPlusPctFinalFromManaInfusedStaff);
         int vertex = player(Stat.SupportVertexManaCostPlusPctFinal);
-        if (staff == 0 && vertex == 0) return scaled;
+        int passive = player(PassiveBuffAuras.ManaCostFinal);
+        if (staff == 0 && vertex == 0 && passive == 0) return scaled;
         // The Vertex's item-granted support and the infused staff each multiply the Mana portion.
         decimal multiplier = Math.Max(0m, 100m + staff) / 100m * (Math.Max(0m, 100m + vertex) / 100m);
+        if (passive != 0) multiplier *= Math.Max(0m, 100m + passive) / 100m;
         return decimal.Round(scaled * multiplier, 0, MidpointRounding.AwayFromZero);
     }
 
