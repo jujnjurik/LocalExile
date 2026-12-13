@@ -833,9 +833,10 @@ public static partial class Game
                     var targetRoll = damageRoll.Against(m, now);
                     bool RollMirageCritical()
                     {
-                        int critChance = CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
+                        int critChance = CalculatedRiskChance(player, m, CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
                             SupportedCriticalChanceVsBlinded(player, skillId, release: false, null),
-                            SupportedCriticalChanceVsGround(player, skillId, release: false, null));
+                            SupportedCriticalChanceVsGround(player, skillId, release: false, null)),
+                            playerStats, skillStats, spell: false, at: now);
                         return RollCriticalStrike(player, fullLifeStrike.CriticalChance(critChance), skillStats,
                             attack: true, skillRoll: criticalRoll, playerStats: playerStats)
                             && EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
@@ -855,7 +856,7 @@ public static partial class Game
                         critical = RollMirageCritical();
                     rolled = targetRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage);
                     int sourceMultiplier = CriticalMultiplierWithWeapon(critMult, m, local);
-                    int multiplier = CriticalMultiplierOn(m, sourceMultiplier, now, playerStats, skillStats);
+                    int multiplier = CriticalMultiplierOn(player, m, sourceMultiplier, now, playerStats, skillStats);
                     var (damage, _, mitigated, takenRules) = ResolveMonsterHit(m, rolled, critical, attack: true, now, resMods,
                         PenetrationAgainst(player, id, now, pen),
                         targetRoll.InvertsResistance(AreaRng(player)), AreaRng(player));

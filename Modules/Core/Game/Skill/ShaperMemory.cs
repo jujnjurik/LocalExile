@@ -204,7 +204,8 @@ public static partial class Game
                     var rolled = (added.IsZero ? hit : Resolve(basis)).Roll(random, rolls.DamageExtraRolls);
                     rolled = WithConditionalSupportDamageLocked(player, own, attack: true, enemy, rolled, now);
                     rolled = rolls.Against(enemy, now).ApplyDamageMultiplier(rolled, random);
-                    bool critical = RollCriticalStrike(player, critChance, own, attack: true, skillRoll: critRoll, playerStats: playerStats);
+                    int targetCritChance = CalculatedRiskChance(player, enemy, critChance, playerStats, own, spell: false, at: now);
+                    bool critical = RollCriticalStrike(player, targetCritChance, own, attack: true, skillRoll: critRoll, playerStats: playerStats);
                     bool invert = rolls.InvertsResistance(random, own.GetValueOrDefault(
                         Stat.TreatEnemyResistancesAsNegatedOnElementalDamageHitPctChance));
                     var (damage, _, mitigated, takenRules) = ResolveMonsterHit(enemy, rolled, critical, attack: true, now,
@@ -212,7 +213,7 @@ public static partial class Game
                     double physical = rolled[DamageType.Physical].Min;
                     if (critical)
                     {
-                        int multiplier = CriticalMultiplierOn(enemy, critMultiplier, now, playerStats, own);
+                        int multiplier = CriticalMultiplierOn(player, enemy, critMultiplier, now, playerStats, own);
                         damage = DamageModel.CriticalDamage(damage, multiplier);
                         physical *= Math.Max(0, critMultiplier + (double)LifeCriticalMultiplier(enemy, playerStats, own)) / 100d;
                     }

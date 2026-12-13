@@ -203,8 +203,9 @@ public static partial class Game
                 SupportedHitFrom(inputs, suppress: false, addedPhysical: addedPhysical));
             var rolled = WithConditionalSupportDamageLocked(player, skill.Stats, false, m,
                 GameEvents.WithOutgoingDamage(player, caster, m, hitRolls.RollWithExtraRolls(contactHit.Scale(more), AreaRng(player), extraRolls)), now);
-            int chance = CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
-                SupportedCriticalChanceVsBlinded(player, skillId, false), SupportedCriticalChanceVsGround(player, skillId, false));
+            int chance = CalculatedRiskChance(player, m, CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
+                SupportedCriticalChanceVsBlinded(player, skillId, false), SupportedCriticalChanceVsGround(player, skillId, false)),
+                caster, skill.Stats, spell: true, at: now);
             bool crit = RollCriticalStrike(player, chance, out bool twiceCritical, skill.Stats, attack: false,
                 skillRoll: criticalRoll, playerStats: caster);
             rolled = hitRolls.Against(m, now).ForCriticalStrike(crit, caster, skill.Stats).ApplyDamageMultiplier(rolled, AreaRng(player));
@@ -212,7 +213,7 @@ public static partial class Game
                 PenetrationAgainst(player, id, now, penetration),
                 hitRolls.InvertsResistance(AreaRng(player)), AreaRng(player), trapOrMine: !totem);
             int criticalMultiplier = crit
-                ? CriticalMultiplierOn(m, SupportedCriticalMultiplier(player, skillId), now, caster, skill.Stats) : 100;
+                ? CriticalMultiplierOn(player, m, SupportedCriticalMultiplier(player, skillId), now, caster, skill.Stats) : 100;
             if (crit) damage = DamageModel.CriticalDamage(damage, BifurcatedCriticalMultiplier(criticalMultiplier, twiceCritical));
             int chaosDamage = MonsterHitChaosDamage(m, mitigated, spell: true, now, damage, takenRules);
             bool cannotKill = Get(Stat.HitsCannotKillEnemies) != 0;

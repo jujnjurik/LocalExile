@@ -444,10 +444,11 @@ public static partial class Game
                     int? moltenOffCrit = hand != AttackHand.Main && OffhandWeaponFor(player) is not null
                         ? HandWeaponCritical(player, AttackHand.Off, playerStats) : null;
                     int? moltenSwingCrit = SwingWeaponCritical(player, hand, playerStats);
-                    int criticalChance = CriticalChanceOn(player, id,
+                    int criticalChance = CalculatedRiskChance(player, m, CriticalChanceOn(player, id,
                         SupportedCriticalChance(player, skillId, hand, moltenOffCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit),
                         SupportedCriticalChanceVsBlinded(player, skillId, release: false, moltenSwingCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit),
-                        SupportedCriticalChanceVsGround(player, skillId, release: false, moltenSwingCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit));
+                        SupportedCriticalChanceVsGround(player, skillId, release: false, moltenSwingCrit, extraIncrease: 0, extraBaseCrit: exertedBaseCrit)),
+                        playerStats, skillStats, spell: false, at: now);
                     return RollCriticalStrike(player, criticalChance, skillStats, attack: true, skillRoll: criticalRoll, playerStats: playerStats)
                         && EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
                 }
@@ -470,7 +471,7 @@ public static partial class Game
                 rolled = damageRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage);
                 int sourceMultiplier = CriticalMultiplierWithWeapon(
                     ActorScale.Saturate((long)criticalMultiplierBase + criticalRoll.AmbushCritMultiplier), m, local);
-                int multiplier = CriticalMultiplierOn(m, sourceMultiplier, now, playerStats, skillStats);
+                int multiplier = CriticalMultiplierOn(player, m, sourceMultiplier, now, playerStats, skillStats);
                 var resonance = WithResonanceHitLocked(player, skillStats, rolled, mods, pen, now);
                 rolled = resonance.Packet;
                 int witheredElemental = WitheredElementalHitTaken(m, player.Id, now, playerStats);

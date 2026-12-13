@@ -76,6 +76,7 @@ public static partial class Game
                 ? Profile(increased) : normal;
             var penetration = Penetration.Of(playerStats, Stats, attack: false);
             var resistanceMods = HitResistMods(playerStats);
+            bool ignorePhys = playerStats.GetValueOrDefault(PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked) != 0;
             var hitRolls = HitRollsFor(playerStats) with { AreaHit = true };
             bool previousSecondary = player.Reservations.Secondary;
             player.Reservations.Secondary = true;
@@ -97,7 +98,9 @@ public static partial class Game
                             with { AddedPhysical = added })
                         : isBlinded ? blinded : normal;
                     int critChance = Get(Stat.GlobalCannotCrit) != 0 ? 0
-                        : CriticalChanceFinal.Project(Get(AddedBaseCriticalStrike.Generic), Get(Stat.CriticalStrikeChancePlusPct), Get, _ => 0);
+                        : CalculatedRiskChance(player, target, CriticalChanceFinal.Project(Get(AddedBaseCriticalStrike.Generic),
+                            Get(Stat.CriticalStrikeChancePlusPct), Get, _ => 0),
+                            playerStats, null, spell: false, at: now);
                     bool critical = RandomRolls.Chance(critChance, 10000, player.Madness.Random);
                     var rolled = GameEvents.WithOutgoingDamage(player, playerStats, target,
                         hitRolls.Against(target, now).ForCriticalStrike(critical, playerStats, null).RollOutgoingHit(profile.Hit, player.Madness.Random));
@@ -112,12 +115,13 @@ public static partial class Game
                         return range.Scale(Math.Max(0, 1 - HitResistances.FinalValue(resistanceType, value, strike, defenses, invert) / 100));
                     });
                     int witheredElemental = WitheredElementalHitTaken(target, player.Id, now, playerStats);
-                    int damage = MonsterTakesMitigated(target, mitigated, spell: false, now, additionalElementalTakenPct: witheredElemental);
+                    int damage = MonsterTakesMitigated(target, mitigated, spell: false, now,
+                        ignorePhysicalReduction: ignorePhys, additionalElementalTakenPct: witheredElemental);
                     if (critical) damage = DamageModel.CriticalDamage(damage,
-                        CriticalMultiplierOn(target, CriticalHitMultiplier(150L + Get(Stat.BaseCriticalStrikeMultiplierPlus),
+                        CriticalMultiplierOn(player, target, CriticalHitMultiplier(150L + Get(Stat.BaseCriticalStrikeMultiplierPlus),
                             playerStats), now, playerStats));
                     int chaosDamage = MonsterHitChaosDamage(target, mitigated, false, now, damage,
-                        new HitTakenRules(0, witheredElemental, false));
+                        new HitTakenRules(0, witheredElemental, ignorePhys));
                     if (ApplyTypedMonsterHitLocked(player, target, damage, chaosDamage, playerStats: playerStats) is not { } hit) continue;
                     if (hit.StageStarts)
                     {

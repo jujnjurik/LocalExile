@@ -1923,12 +1923,13 @@ public static partial class Game
         int Chance(long increase, int addedBase) =>
             SupportedCriticalChanceFor(player, gem, release: false, increase, null, addedBase, caster);
         int blindedCrit = player.Pools.VsBlindedCriticalPct;
-        int critChance = CriticalChanceOn(player, monsterId, Chance(0, 0), blindedCrit != 0 ? Chance(blindedCrit, 0) : null,
-            SpellCriticalChanceVsGround(player, Chance, blindedCrit));
+        int critChance = CalculatedRiskChance(player, m, CriticalChanceOn(player, monsterId, Chance(0, 0),
+            blindedCrit != 0 ? Chance(blindedCrit, 0) : null, SpellCriticalChanceVsGround(player, Chance, blindedCrit)),
+            playerStats, gem.Stats, spell: true, at: now);
         bool critical = RollCriticalStrike(player, critChance, out bool twiceCritical, gem.Stats, attack: false, playerStats: playerStats);
         var hitRolls = (critical ? multipliers.Critical : multipliers.Ordinary).Against(m, now);
         rolled = hitRolls.ApplyDamageMultiplier(rolled, AreaRng(player));
-        int critMult = CriticalMultiplierOn(m, SupportedCriticalMultiplier(player, gem, hitWeapon: null, playerStats),
+        int critMult = CriticalMultiplierOn(player, m, SupportedCriticalMultiplier(player, gem, hitWeapon: null, playerStats),
             now, playerStats, gem.Stats);
 
         var pen = Penetration.Of(playerStats, Stats, attack: false, gem.Stats);

@@ -335,6 +335,23 @@ public static partial class Game
         if (effects.CritChanceIncreased == 0 && effects.BaseCritPermyriad == 0 && effects.CritChanceMoreFactor == 1.0)
             return chance;
         if (chance <= 0 && effects.BaseCritPermyriad <= 0) return chance;
+        return ApplyTargetCriticalChance(player, chance, playerStats, skillStats, spell, effects);
+    }
+
+    // Skills with their own target modifiers only need the conditional league increase.
+    internal static int CalculatedRiskChance(Player player, SpawnedMonster target, int chance,
+        IReadOnlyDictionary<uint, int> playerStats, IReadOnlyDictionary<uint, int>? skillStats, bool spell, double at)
+    {
+        int increase = playerStats.GetValueOrDefault(PassiveBuffAuras.CalculatedRiskCritChanceVsShocked);
+        if (increase == 0 || chance <= 0 || target.Ailments.Magnitude(MonsterElementalAilments.Kind.Shock, at) <= 0)
+            return chance;
+        var effects = new TargetStateEffects { CritChanceIncreased = increase, CritChanceMoreFactor = 1 };
+        return ApplyTargetCriticalChance(player, chance, playerStats, skillStats, spell, effects);
+    }
+
+    static int ApplyTargetCriticalChance(Player player, int chance, IReadOnlyDictionary<uint, int> playerStats,
+        IReadOnlyDictionary<uint, int>? skillStats, bool spell, in TargetStateEffects effects)
+    {
         long Sum(uint key) => (long)playerStats.GetValueOrDefault(key) + (skillStats?.GetValueOrDefault(key) ?? 0);
         var weapons = WeaponProfileFor(player, activeSet: true);
         long baseInc = spell
@@ -825,7 +842,7 @@ public static partial class Game
                     hit = WithMeleeProximityLocked(player, playerStats, ownPenetration, m, hit, contactAt);
                 var hitRolls = HitRollsFor(playerStats);
                 var damageRoll = WithExertedAttackRollModifiers(hitRolls.WithoutDamageScaling(), cryExerted,
-                    defaultTotalWarcries, playerStats, ownPenetration).ForWeapon(weapon.LocalSources).Against(m, contactAt);
+                    defaultTotalWarcries, playerStats, ownPenetration).ForWeapon(weapon.LocalSources).ForAttack().Against(m, contactAt);
                 damageRoll = WithAilmentDoubleDamage(damageRoll, player.Id, m, contactAt, playerStats);
                 long criticalDoubleDamage = HitRollModifiers.CriticalDoubleDamageOf(playerStats, ownPenetration);
                 bool RollDefaultCritical()
@@ -868,7 +885,7 @@ public static partial class Game
                 int sourceCriticalMultiplier = StunnedTargetCriticalMultiplier(m, CriticalMultiplierWithWeapon(
                     CriticalHitMultiplier(weaponMultiplier, playerStats, ownPenetration), m, weapon.LocalSources),
                     playerStats, ownPenetration, at);
-                int criticalMultiplier = CriticalMultiplierOn(m, sourceCriticalMultiplier, at, playerStats, ownPenetration);
+                int criticalMultiplier = CriticalMultiplierOn(player, m, sourceCriticalMultiplier, at, playerStats, ownPenetration);
                 int witheredElemental = WitheredElementalHitTaken(m, player.Id, at, playerStats);
                 int overwhelmPhys = TargetStateModifiers.OverwhelmPhysicalPct(playerStats, ownPenetration, weapon.LocalSources, attack: true);
                 bool cannotSuppress = TargetStateModifiers.CannotBeBlockedOrSuppressed(m, at, player.Id, playerStats, ownPenetration);
@@ -5603,7 +5620,8 @@ public static partial class Game
                         sweepDamageRoll = WithExertedAttackRollModifiers(hitRolls.WithoutDamageScaling()
                             .ForSkill(Stat, spell, finalRepeat: finalSpellRepeat,
                                 intelligence: player.Pools.Intelligence, elementalSkill: IsElementalSkill(player, gem.Effect),
-                                effectId: effectId, area: skillCatalog.IsArea(gem.Effect)),
+                                effectId: effectId, area: skillCatalog.IsArea(gem.Effect),
+                                secondary: hitPlan.Kind == SkillHitKind.Secondary),
                             cryExerted == true, hitExertWarcries, playerStats, skillStats)
                             .ForWeapon(weaponLocal).WithSkillLuck(extraArcRolls);
                         criticalDoubleDamage = HitRollModifiers.CriticalDoubleDamageOf(playerStats, skillStats);
@@ -5916,7 +5934,7 @@ public static partial class Game
                     rolled = damageRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage);
                     int sourceMultiplier = StunnedTargetCriticalMultiplier(m, CriticalMultiplierWithWeapon(
                         baseSourceMultiplier, m, weaponLocal), playerStats, skillStats, at);
-                    int multiplier = CriticalMultiplierOn(m, sourceMultiplier, at, playerStats, skillStats);
+                    int multiplier = CriticalMultiplierOn(player, m, sourceMultiplier, at, playerStats, skillStats);
                     // Deferred manual hits use the same lifetime guard as automatic payloads. The native link
                     // resolver excludes triggered skills from these supports.
                     var resonance = WithResonanceHitLocked(player, skillStats, rolled, mods, pen.ResolveTarget(blindedAtContact), at);

@@ -638,7 +638,9 @@ public static partial class Game
                 if (MonsterBlocks(m, AreaRng(player), spell: true)) continue;
                 var targetRoll = damageRoll.Against(m, hitAt);
                 var rolled = targetRoll.RollBeforeCritical(profile.Hit, AreaRng(player), criticalDoubleDamage);
-                bool critical = RollCriticalStrike(player, CriticalChanceOn(player, id, chance, vsBlinded, vsProfane),
+                bool critical = RollCriticalStrike(player, CalculatedRiskChance(player, m,
+                    CriticalChanceOn(player, id, chance, vsBlinded, vsProfane),
+                    playerStats, own, spell: true, at: hitAt),
                     out bool twiceCritical, own, attack: false, playerStats: playerStats);
                 rolled = targetRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage);
                 int witheredElemental = WitheredElementalHitTaken(m, player.Id, hitAt, playerStats);
@@ -646,7 +648,7 @@ public static partial class Game
                     PenetrationAgainst(player, id, hitAt, pen),
                     hitRolls.InvertsResistance(AreaRng(player)), AreaRng(player), additionalElementalTakenPct: witheredElemental);
                 if (critical) damage = DamageModel.CriticalDamage(damage,
-                    BifurcatedCriticalMultiplier(CriticalMultiplierOn(m, multiplier, hitAt, playerStats, own), twiceCritical));
+                    BifurcatedCriticalMultiplier(CriticalMultiplierOn(player, m, multiplier, hitAt, playerStats, own), twiceCritical));
                 int chaosDamage = MonsterHitChaosDamage(m, mitigated, spell: true, hitAt, damage, takenRules);
                 var stun = OwnerStun(player, skill.Effect, m, damage, mitigated, melee: false, spell: true, critical, playerStats, own);
                 var applied = ApplyTypedMonsterHitLocked(player, m, damage, chaosDamage, critical: critical);

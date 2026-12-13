@@ -56,38 +56,50 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
             ExtraChaos50Chance = Read(Stat.PctChanceToGain50PctNonChaosDamageToAddAsChaosDamage),
             ExtraChaos100Chance = Read(Stat.PctChanceToGain100PctNonChaosDamageToAddAsChaosDamage),
             ElementalExtraRolls = Read(Stat.ElementalDamageAdditionalRollsLuckyShocked) != 0 && Read(Stat.IsShocked) != 0 ? 1 : 0,
+            AttackDamageExtraRolls = Read(PassiveBuffAuras.ActiveAttackDamageLuckyIfBlocked) > 0 ? 1 : 0,
         };
     }
 
     public int DebilitateDamagePct { get; init; }
     public int SappedDamagePct { get; init; }
+    public int AttackDamageExtraRolls { get; init; }
+
+    public HitRollModifiers ForAttack(bool attack = true) =>
+        attack ? WithSkillLuck(AttackDamageExtraRolls) : this;
 
     /// <summary>One skill's hit: the skill's own chance to deal double damage (Heavy Strike's gem) adds to the player's,
     /// a spell adds spell_chance_to_deal_double_damage_%, and the final repeat of a spell adds Awakened Spell Echo's
     /// spell_echo_plus_chance_double_damage_%_final. A skill's guarantee, including the socketed trigger support,
     /// is independent of chance modifiers. Attribute-scaled skill stats use complete groups of ten.</summary>
     public HitRollModifiers ForSkill(Func<uint, int> skill, bool spell, bool finalRepeat = false, int intelligence = 0,
-        bool elementalSkill = false, string? effectId = null, bool area = false) => this with
+        bool elementalSkill = false, string? effectId = null, bool area = false, bool secondary = false)
     {
-        AreaHit = AreaHit || area,
-        DamageExtraRolls = ActorScale.Saturate((long)DamageExtraRolls + skill(Stat.BaseExtraDamageRolls)),
-        DoubleDamageChance = ActorScale.Saturate((long)DoubleDamageChance + skill(Stat.ChanceToDealDoubleDamagePct)
-            + (long)(Math.Max(0, intelligence) / 10) * skill(Stat.ChanceToDealDoubleDamagePctPer10Intelligence)
-            + (spell ? SpellDoubleDamageChance : 0)
-            + (spell && finalRepeat ? skill(Stat.SpellEchoPlusChanceDoubleDamagePctFinal) : 0)),
-        AlwaysDoubleDamage = AlwaysDoubleDamage || skill(Stat.AlwaysDealDoubleDamage) != 0,
-        DoubleDamageVsBleedingChance = ActorScale.Saturate((long)DoubleDamageVsBleedingChance
-            + skill(Stat.ChanceToDealDoubleDamagePctVsBleedingEnemies)
-            + (TargetStateModifiers.IsDoubleStrikeEffect(effectId)
-                ? (long)DoubleStrikeDoubleDamageVsBleedingChance
-                    + skill(Stat.DoubleStrikeChanceToDealDoubleDamagePctVsBleedingEnemies)
-                : 0)),
-        TripleDamageChance = ElementalTripleDamage && elementalSkill ? 100 : TripleDamageChance,
-    };
+        int skillRolls = ActorScale.Saturate((long)DamageExtraRolls + skill(Stat.BaseExtraDamageRolls));
+        return this with
+        {
+            AreaHit = AreaHit || area,
+            DamageExtraRolls = !spell && !secondary ? ApplyLuck(skillRolls, AttackDamageExtraRolls) : skillRolls,
+            DoubleDamageChance = ActorScale.Saturate((long)DoubleDamageChance + skill(Stat.ChanceToDealDoubleDamagePct)
+                + (long)(Math.Max(0, intelligence) / 10) * skill(Stat.ChanceToDealDoubleDamagePctPer10Intelligence)
+                + (spell ? SpellDoubleDamageChance : 0)
+                + (spell && finalRepeat ? skill(Stat.SpellEchoPlusChanceDoubleDamagePctFinal) : 0)),
+            AlwaysDoubleDamage = AlwaysDoubleDamage || skill(Stat.AlwaysDealDoubleDamage) != 0,
+            DoubleDamageVsBleedingChance = ActorScale.Saturate((long)DoubleDamageVsBleedingChance
+                + skill(Stat.ChanceToDealDoubleDamagePctVsBleedingEnemies)
+                + (TargetStateModifiers.IsDoubleStrikeEffect(effectId)
+                    ? (long)DoubleStrikeDoubleDamageVsBleedingChance
+                        + skill(Stat.DoubleStrikeChanceToDealDoubleDamagePctVsBleedingEnemies)
+                    : 0)),
+            TripleDamageChance = ElementalTripleDamage && elementalSkill ? 100 : TripleDamageChance,
+        };
+    }
+
+    static int ApplyLuck(int current, int extraRolls) =>
+        extraRolls <= 0 ? current : current < 0 ? 0 : Math.Max(current, extraRolls);
 
     internal HitRollModifiers WithSkillLuck(int extraRolls) => extraRolls <= 0 ? this : this with
     {
-        DamageExtraRolls = DamageExtraRolls < 0 ? 0 : Math.Max(DamageExtraRolls, extraRolls),
+        DamageExtraRolls = ApplyLuck(DamageExtraRolls, extraRolls),
     };
 
     /// <summary>Weapon-local double-damage modifiers ("Attacks with this Weapon deal Double Damage" / "...to Chilled Enemies"):

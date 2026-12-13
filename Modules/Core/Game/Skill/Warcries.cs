@@ -580,20 +580,24 @@ public static partial class Game
                     source ??= new(Get, conversion);
                     var physicalOnTarget = physical.Add(added.Normalized.NonNegative);
                     var contact = added.IsZero ? hit ??= source.Hit(physical) : source.Hit(physicalOnTarget);
-                    bool critical = RollSecondaryCriticalStrike(player, CriticalChanceOn(player, targetId,
-                        Get(Stat.AdditionalBaseCriticalStrikeChance), null), stats);
+                    int warcryCritChance = CalculatedRiskChance(player, m, CriticalChanceOn(player, targetId,
+                        Get(Stat.AdditionalBaseCriticalStrikeChance), null),
+                        stats, null, spell: false, at: now);
+                    bool critical = RollSecondaryCriticalStrike(player, warcryCritChance, stats);
                     contact = rolls.Against(m, now).ForCriticalStrike(critical, stats, null).RollOutgoingHit(contact, rng);
                     var resisted = MitigateMonsterHit(m, contact, now, PenetrationAgainst(player, targetId, now, penetration),
                         cannotPenetrate, lowestElemental);
                     int witheredElemental = WitheredElementalHitTaken(m, player.Id, now, witherElementalPerStack);
-                    int damage = MonsterTakesMitigated(m, resisted, false, now, random: rng, additionalElementalTakenPct: witheredElemental);
+                    bool ignorePhys = stats.GetValueOrDefault(PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked) != 0;
+                    int damage = MonsterTakesMitigated(m, resisted, false, now, ignorePhysicalReduction: ignorePhys,
+                        random: rng, additionalElementalTakenPct: witheredElemental);
                     if (critical)
                     {
                         int multiplier = CriticalHitMultiplier(DamageModel.BaseCriticalStrikeMultiplier
                             + (long)Get(Stat.BaseCriticalStrikeMultiplierPlus), stats);
-                        damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(m, multiplier, now, stats, null));
+                        damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(player, m, multiplier, now, stats, null));
                     }
-                    var taken = new HitTakenRules(0, witheredElemental, false);
+                    var taken = new HitTakenRules(0, witheredElemental, ignorePhys);
                     int chaosDamage = MonsterHitChaosDamage(m, resisted, false, now, damage, taken);
                     void LeechFromExplosion() => LeechOnHitTargetLocked(player, m,
                         MonsterTakenComponents(m, resisted, spell: false, now, taken), damage, leech!, targetId);

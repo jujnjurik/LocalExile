@@ -1056,7 +1056,8 @@ public static partial class Game
                     && (shot.Spell || EvasionEntropy.ConfirmsCritical(ownedHitChance, Player.AttackAccuracyRandom));
                 int ownedDamage = RampageOwnedDamage(target, raw, crit, !shot.Spell, contactTime, random);
                 if (crit) ownedDamage = DamageModel.CriticalDamage(ownedDamage, CriticalMultiplierOn(target,
-                    shot.CriticalMultiplier, shot.TargetCritical, contactTime, shot.NoExtraCriticalDamage));
+                    shot.CriticalMultiplier, shot.TargetCritical, contactTime, shot.NoExtraCriticalDamage,
+                    burning: shot.TargetCritical.Burning != 0 && BurningTarget(Player, target, contactTime)));
                 var ownedHit = ApplyMonsterHitLocked(Player, target, ownedDamage, rampageSource: true,
                     allyAt: shot.Spell ? null : RoundCell(contact.Projectile.Use.Origin));
                 if (ownedHit is null) return ProjectileHitResult.Miss;
@@ -1289,6 +1290,7 @@ public static partial class Game
                 .ForSkill(name => name is var k ? shot.SkillStats.GetValueOrDefault(k) : 0, shot.Spell,
                     finalRepeat: contact.Projectile.Use.RepeatsLeft == 0,
                     elementalSkill: IsElementalSkill(Player, shot.Effect),
+                    secondary: shot.SecondaryHit,
                     effectId: shotEffectId, area: contact.IsArea), shot.IntimidatingCryExerted,
                 shotExertWarcries, player, shot.SkillStats).ForWeapon(shot.WeaponLocal).Against(target, at);
             damageRoll = WithAilmentDoubleDamage(damageRoll, Player.Id, target, at, player);
@@ -1333,7 +1335,8 @@ public static partial class Game
                 ? ActorScale.Saturate((long)shot.CriticalMultiplier + bonus) : shot.CriticalMultiplier;
             int sourceMultiplier = StunnedTargetCriticalMultiplier(target,
                 CriticalMultiplierWithWeapon(criticalMultiplier, target, weaponLocal), player, shot.SkillStats, at);
-            int multiplier = CriticalMultiplierOn(target, sourceMultiplier, shot.TargetCritical, at, shot.NoExtraCriticalDamage);
+            int multiplier = CriticalMultiplierOn(target, sourceMultiplier, shot.TargetCritical, at, shot.NoExtraCriticalDamage,
+                burning: shot.TargetCritical.Burning != 0 && BurningTarget(Player, target, at));
             bool canBenefitResonance = !shot.FromTrapOrMine && (shot.ActualCaster is null || shot.Mirage);
             bool canGainResonance = canBenefitResonance && !shot.Mirage;
             var resonance = canBenefitResonance

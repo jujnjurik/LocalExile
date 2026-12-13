@@ -291,14 +291,17 @@ public static partial class Game
                 || MonsterAsleep(player, id) || Dist(monster.Walk.Position(now), centre) > radius
                 || !MonsterPresent(player, id, monster))
                 continue;
-            bool critical = critChance > 0
-                && RollCriticalStrike(player, critChance, gem.Stats, attack: isAttack, criticalRoll, playerStats);
+            int targetCrit = critChance > 0
+                ? CalculatedRiskChance(player, monster, critChance, playerStats, gem.Stats, spell: !isAttack, at: now)
+                : 0;
+            bool critical = targetCrit > 0
+                && RollCriticalStrike(player, targetCrit, gem.Stats, attack: isAttack, criticalRoll, playerStats);
             var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster,
                 hitRolls.RollWithExtraRolls(packet, rng, hitRolls.DamageExtraRolls), critical: critical, attack: isAttack, now, mods,
                 PenetrationAgainst(player, id, now, penetration),
                 hitRolls.InvertsResistance(rng), rng, trapOrMine: false, spell: !isAttack);
             if (critical)
-                damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(monster, baseCritMult, now, playerStats, gem.Stats));
+                damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(player, monster, baseCritMult, now, playerStats, gem.Stats));
             int chaos = MonsterHitChaosDamage(monster, resisted, spell: !isAttack, now, damage, takenRules);
             if (ApplyTypedMonsterHitLocked(player, monster, damage, chaos, playerStats: playerStats) is not { } accepted)
                 continue;

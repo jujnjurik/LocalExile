@@ -200,7 +200,9 @@ public static partial class Game
             {
                 var caster = CharacterPlayerStats(player);
                 // The animated weapon attacks with its own critical stats. The direct effects use the player's source.
-                int multiplier = attack ? CriticalMultiplierOn(target, 150, caster) : CriticalMultiplierOn(target, 150, now, caster);
+                int multiplier = attack
+                    ? CriticalMultiplierOn(target, 150, caster)
+                    : CriticalMultiplierOn(player, target, 150, now, caster);
                 damage = DamageModel.CriticalDamage(damage, multiplier);
             }
             hit = ApplyMonsterHitLocked(player, target, damage, rampageSource: true, allyAt: weaponAt);

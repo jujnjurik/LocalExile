@@ -197,6 +197,19 @@ public static partial class Game
                     stats[NonInstantAttackMore] = (int)Math.Clamp((long)attackMorePerCast * casts.Total, -100, 30);
                 if (casts.Expiry is double pastCast) StatsChangeIn(pastCast - now);
             }
+            int postBlockWindow = GetIn(stats, PassiveBuffAuras.MoreThanSkillBlockWindowSeconds);
+            if (postBlockWindow > 0
+                && player.RecentEvents.HappenedWithin(StatConditions.Blocked, now, postBlockWindow, out double postBlockExpiry))
+            {
+                StatsChangeIn(postBlockExpiry - now);
+                if (GetIn(stats, PassiveBuffAuras.MoreThanSkillAttackDamageLuckyIfBlocked) != 0)
+                    AddTo(stats, PassiveBuffAuras.ActiveAttackDamageLuckyIfBlocked, 1);
+                if (GetIn(stats, PassiveBuffAuras.MoreThanSkillIgnorePhysicalReductionIfBlocked) != 0)
+                {
+                    AddTo(stats, PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked, 1);
+                    AddTo(stats, Stat.HitsIgnoreEnemyMonsterPhysicalDamageReduction, 1);
+                }
+            }
             if (player.RecentEvents.NextExpiry(now) is double expiry) StatsChangeIn(expiry - now);
             if (player.ElementalAilments.NextChangeAt(now) is double ailment) StatsChangeIn(ailment - now);
             if (player.IncomingAilments.NextChangeAt(now) is double incoming) StatsChangeIn(incoming - now);

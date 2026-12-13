@@ -298,9 +298,11 @@ public static partial class Game
             }
             if (hitMonsters.Count == 0) continue;
             snaps++;
+            var barnacleRolls = HitRollsFor(playerStats).ForAttack();
             foreach (var (id, monster) in hitMonsters)
             {
-                var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster, packet.Roll(rng),
+                var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster, barnacleRolls.AttackDamageExtraRolls > 0
+                    ? barnacleRolls.RollOutgoingHit(packet, rng) : packet.Roll(rng),
                     critical: false, attack: true, now, HitResistMods(playerStats, barnacle.Gem.Stats),
                     Penetration.Of(playerStats, Stats, false, barnacle.Gem.Stats), false, rng,
                     trapOrMine: false, spell: false);

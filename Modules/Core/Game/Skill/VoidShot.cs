@@ -183,7 +183,8 @@ public static partial class Game
                 || !MonsterPresent(player, id, monster))
                 continue;
 
-            bool critical = RollCriticalStrike(player, critChance, gem.Stats, attack: true, criticalRoll, playerStats);
+            int targetCrit = CalculatedRiskChance(player, monster, critChance, playerStats, gem.Stats, spell: false, at: now);
+            bool critical = RollCriticalStrike(player, targetCrit, gem.Stats, attack: true, criticalRoll, playerStats);
             var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster,
                 hitRolls.RollWithExtraRolls(packet, rng, hitRolls.DamageExtraRolls), critical: critical, attack: true, now, mods,
                 PenetrationAgainst(player, id, now, penetration),

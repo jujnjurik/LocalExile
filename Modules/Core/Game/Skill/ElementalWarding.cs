@@ -163,7 +163,8 @@ public static partial class Game
                     || MonsterAsleep(player, id) || Dist(monster.Walk.Position(now), centre) > novaReach
                     || !MonsterPresent(player, id, monster))
                     continue;
-                bool critical = RollCriticalStrike(player, 500, gem.Stats, attack: false, criticalRoll, playerStats);
+                int targetCrit = CalculatedRiskChance(player, monster, 500, playerStats, gem.Stats, spell: true, at: now);
+                bool critical = RollCriticalStrike(player, targetCrit, gem.Stats, attack: false, criticalRoll, playerStats);
                 var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster,
                     hitRolls.RollWithExtraRolls(packet, rng, hitRolls.DamageExtraRolls), critical: critical, attack: false, now, mods,
                     PenetrationAgainst(player, id, now, penetration),

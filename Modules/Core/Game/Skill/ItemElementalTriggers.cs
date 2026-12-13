@@ -367,14 +367,17 @@ public static partial class Game
                         || MonsterAsleep(player, id) || Dist(monster.Walk.Position(now), centre) > radius
                         || !MonsterPresent(player, id, monster))
                         continue;
-                    bool critical = critChance > 0
-                        && RollCriticalStrike(player, critChance, gem.Stats, attack: false, criticalRoll, playerStats);
+                    int targetCrit = critChance > 0
+                        ? CalculatedRiskChance(player, monster, critChance, playerStats, gem.Stats, spell: true, at: now)
+                        : 0;
+                    bool critical = targetCrit > 0
+                        && RollCriticalStrike(player, targetCrit, gem.Stats, attack: false, criticalRoll, playerStats);
                     var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster,
                         hitRolls.RollWithExtraRolls(packet, rng, hitRolls.DamageExtraRolls), critical: critical, attack: false, now, mods,
                         PenetrationAgainst(player, id, now, penetration),
                         hitRolls.InvertsResistance(rng), rng, trapOrMine: false, spell: true);
                     if (critical)
-                        damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(monster, baseCritMult, now, playerStats, gem.Stats));
+                        damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(player, monster, baseCritMult, now, playerStats, gem.Stats));
                     int chaos = MonsterHitChaosDamage(monster, resisted, spell: true, now, damage, takenRules);
                     if (ApplyTypedMonsterHitLocked(player, monster, damage, chaos, playerStats: playerStats) is not { } accepted)
                         continue;
@@ -477,13 +480,14 @@ public static partial class Game
                     }
                     if (bestMonster is null) continue;
                     hitSet.Add(bestId);
-                    bool critical = RollCriticalStrike(player, critChance, gem.Stats, attack: true, criticalRoll, playerStats);
+                    int targetCrit = CalculatedRiskChance(player, bestMonster, critChance, playerStats, gem.Stats, spell: false, at: now);
+                    bool critical = RollCriticalStrike(player, targetCrit, gem.Stats, attack: true, criticalRoll, playerStats);
                     var (damage, _, resisted, takenRules) = ResolveMonsterHit(bestMonster,
                         hitRolls.RollWithExtraRolls(packet, rng, hitRolls.DamageExtraRolls), critical: critical, attack: true, now, mods,
                         PenetrationAgainst(player, bestId, now, penetration),
                         hitRolls.InvertsResistance(rng), rng, trapOrMine: false, spell: false);
                     if (critical)
-                        damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(bestMonster, baseCritMult, now, playerStats, gem.Stats));
+                        damage = DamageModel.CriticalDamage(damage, CriticalMultiplierOn(player, bestMonster, baseCritMult, now, playerStats, gem.Stats));
                     int chaos = MonsterHitChaosDamage(bestMonster, resisted, spell: false, now, damage, takenRules);
                     if (ApplyTypedMonsterHitLocked(player, bestMonster, damage, chaos, playerStats: playerStats) is not { } accepted)
                         continue;

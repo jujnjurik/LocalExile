@@ -47,6 +47,7 @@ public static class Penetration
     public readonly record struct PerType(int Fire, int Cold, int Lightning, int Chaos, int ColdVsChilled = 0)
     {
         public int FireVsBlinded { get; init; }
+        public int ElementalVsChilled { get; init; }
 
         /// <summary>The penetration one type of the hit takes; physical has none.</summary>
         public int Of(DamageType type) => type switch
@@ -92,6 +93,8 @@ public static class Penetration
             elementalBlocked ? 0 : Project(Get(Stat.ColdPenetrationPctVsChilledEnemies)))
         {
             FireVsBlinded = elementalBlocked ? 0 : Project(Get(Stat.ReduceEnemyFireResistancePctVsBlindedEnemies)),
+            ElementalVsChilled = elementalBlocked || Get(PassiveBuffAuras.CalculatedRiskCritChanceVsShocked) == 0
+                ? 0 : Project(Get(Stat.DamagePenetratesPctElementalResistanceVsChilledEnemies)),
         };
     }
 }
