@@ -18,7 +18,8 @@ public static class AuraCatalog
         // Commander of Darkness (Necromancer): the caster's stamped values, read from its own passive stats when the
         // aura is reconciled (OwnAuras). They ride the record so the allies and minions the aura reaches can use them
         // without reading the caster's connection; 0 when the caster has not allocated the node.
-        int CommanderAttackCastSpeedPct = 0, int CommanderElementalResistancePct = 0, int CommanderDamagePct = 0)
+        int CommanderAttackCastSpeedPct = 0, int CommanderElementalResistancePct = 0, int CommanderDamagePct = 0,
+        int GuardianLifeRegenPerMinutePct = 0)
     {
         public object? StanceOwner { get; init; }
         public bool SelfOnly { get; init; }
@@ -510,13 +511,14 @@ public static class AuraCatalog
         foreach (var group in auras.GroupBy(StatFamily))
         {
             var family = new Dictionary<uint, int>();
-            int groupCommanderSpeed = 0;
+            int groupCommanderSpeed = 0, groupRegen = 0;
             foreach (var aura in group)
             {
                 int addedEffect = ActorScale.Saturate((long)(aura.IsHerald ? heraldEffectPct : 0) + (extraEffect?.Invoke(aura) ?? 0));
                 if (CommanderEligible(aura, skills))
                 {
                     groupCommanderSpeed = Math.Max(groupCommanderSpeed, CommanderSpeed(aura, auraEffectPct));
+                    groupRegen = Math.Max(groupRegen, aura.GuardianLifeRegenPerMinutePct);
                     commanderDamage = Math.Max(commanderDamage, aura.CommanderDamagePct);
                 }
                 switch (Family(aura.EffectId))
@@ -639,6 +641,10 @@ public static class AuraCatalog
                 }
             }
             foreach (var (key, value) in family) result[key] = ActorScale.Add(key, result.GetValueOrDefault(key), value);
+            // One grant per family, including when both the recipient and a peer run the same aura.
+            if (groupRegen != 0)
+                result[Stat.LifeRegenerationRatePerMinutePct] = ActorScale.Add(Stat.LifeRegenerationRatePerMinutePct,
+                    result.GetValueOrDefault(Stat.LifeRegenerationRatePerMinutePct), groupRegen);
             commanderCastSpeed += groupCommanderSpeed;
         }
         // Commander of Darkness: the speed per eligible aura family (as in Bonus) reaches cast speed here, and the

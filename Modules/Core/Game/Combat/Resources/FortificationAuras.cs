@@ -478,6 +478,7 @@ public static partial class Game
         var eval = EvaluateFortificationLocked(player, now, stats, allyOverride: ally);
         int deltaStacks = eval.Value.Current - sessionValue.Current;
         bool countsChanged = eval.Value != sessionValue;
+        long attackDamage = (long)Math.Max(0, eval.Value.Current - 20) * GetStat(PassiveBuffAuras.AttackDamagePerFortificationAbove20);
         int extraAttackSpeed = deltaStacks * session.SpeedPerStack + eval.Above20AttackSpeedPct;
         int suppression = eval.SuppressionPct;
         long recovery = (long)eval.Value.Current * GetStat(Stat.BlockAndStunPlusPctRecoveryPerFortification);
@@ -489,7 +490,7 @@ public static partial class Game
             && SelfAllyActionSpeedFloorSourceLocked(player, now) is not null;
 
         if (!countsChanged && !ally.KingmakerCulling && ally.KingmakerCritMulti == 0 && ally.KingmakerIir == 0
-            && extraAttackSpeed == 0 && suppression == 0 && minionLifePct == 0 && recovery == 0 && !allyActionFloor)
+            && attackDamage == 0 && extraAttackSpeed == 0 && suppression == 0 && minionLifePct == 0 && recovery == 0 && !allyActionFloor)
             return stats;
 
         var next = new Dictionary<uint, int>(stats);
@@ -502,6 +503,8 @@ public static partial class Game
             next[Stat.BaseCriticalStrikeMultiplierPlus] = next.GetValueOrDefault(Stat.BaseCriticalStrikeMultiplierPlus) + ally.KingmakerCritMulti;
         if (ally.KingmakerIir != 0)
             next[Stat.BaseItemFoundRarityPlusPct] = next.GetValueOrDefault(Stat.BaseItemFoundRarityPlusPct) + ally.KingmakerIir;
+        if (attackDamage != 0)
+            next[Stat.AttackDamagePlusPct] = ActorScale.Saturate(next.GetValueOrDefault(Stat.AttackDamagePlusPct) + attackDamage);
         if (extraAttackSpeed != 0)
             next[Stat.AttackSpeedPlusPct] = (int)Math.Clamp((long)next.GetValueOrDefault(Stat.AttackSpeedPlusPct) + extraAttackSpeed, int.MinValue, int.MaxValue);
         if (suppression != 0)
