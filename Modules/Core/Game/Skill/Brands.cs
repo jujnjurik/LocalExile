@@ -427,6 +427,9 @@ public static partial class Game
         // 75% of Attached Duration expired".
         if (attachedFraction >= 0.75)
             more *= Math.Max(0.05, 1 + BrandStat(playerStats, "brand_activation_rate_+%_final_during_last_20%_of_active_duration") / 100.0);
+        int threshold = playerStats.GetValueOrDefault(PassiveBuffAuras.BrandElapsedPct);
+        if (threshold > 0 && attachedFraction >= threshold / 100.0)
+            more *= Math.Max(0.05, 1 + playerStats.GetValueOrDefault(PassiveBuffAuras.BrandRateFinal) / 100.0);
         if (attachedFraction >= 0.75)
             more *= Math.Max(0.05, 1 + (BrandStat(playerStats, "combined_brand_activation_rate_+%_final_if_75%_attached_duration_expired")
                 + BrandStat(own, "from_quality_brand_activation_rate_+%_final_if_75%_attached_duration_expired")) / 100.0);

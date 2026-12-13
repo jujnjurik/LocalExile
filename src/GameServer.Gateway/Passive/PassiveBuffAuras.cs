@@ -86,7 +86,17 @@ public static class PassiveBuffAuras
     public static readonly uint AreaRollMore = Stat.Of("area_hit_damage_+%_final_on_success");
     public static readonly uint TrackGroundEnemies = Stat.Of("consecrated_ground_tracks_enemy_damage_taken");
 
-    static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate, AreaRollTemplate, GroundTemplate];
+    const string ManaAreaTemplate = "ManaAreaCapAndCost";
+    const string BrandRateTemplate = "BrandRateAfterAttachedDuration";
+    const string ShieldRadiusTemplate = "ReservedManaShieldRadius";
+    public static readonly uint ManaAreaCap = Stat.Of("area_of_effect_from_unreserved_mana_cap_%");
+    public static readonly uint ManaCostFinal = Stat.Of("passive_mana_cost_+%_final");
+    public static readonly uint BrandElapsedPct = Stat.Of("brand_attached_duration_elapsed_threshold_%");
+    public static readonly uint BrandRateFinal = Stat.Of("brand_activation_rate_+%_final_after_threshold");
+    public static readonly uint ReservedManaShieldRadius = Stat.Of("reserved_mana_granted_as_energy_shield_radius");
+
+    static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate, AreaRollTemplate, GroundTemplate,
+        ManaAreaTemplate, BrandRateTemplate, ShieldRadiusTemplate];
 
     // On the player and his allies within the radius.
     static readonly HashSet<string> AllyAuraTemplates =
@@ -304,6 +314,15 @@ public static class PassiveBuffAuras
                 else if (id == GroundTemplate && values.Length == 1)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
                         [.. t.Ints("__col4")], [(TrackGroundEnemies, values[0])]);
+                else if (id == ManaAreaTemplate && values.Length == 2)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(ManaAreaCap, values[0]), (ManaCostFinal, values[1])]);
+                else if (id == BrandRateTemplate && values.Length == 2)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(BrandElapsedPct, values[0]), (BrandRateFinal, values[1])]);
+                else if (id == ShieldRadiusTemplate && values.Length == 1)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [(ReservedManaShieldRadius, values[0])]);
                 // A template whose values do not line up with its definition's stats is left out rather than misapplied.
                 else if (granted.Length == values.Length)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),

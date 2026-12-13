@@ -8,6 +8,7 @@ public static partial class Game
     {
         public int SelfArmour;
         public int SelfEnergyShield;
+        public int ShieldRadius;
         public int AppliedArmour;
         public int AppliedEnergyShield;
         public bool HasAura;
@@ -122,6 +123,13 @@ public static partial class Game
         return CharacterStats.For(cls, level, bonus);
     }
 
+    static int ShieldRadiusFor(IReadOnlyDictionary<uint, int> sources) =>
+        sources.GetValueOrDefault(PassiveBuffAuras.ReservedManaShieldRadius);
+
+    internal static (int Armour, int EnergyShield) RadiantFaithAt(double distance, int shieldRadius, int armour, int es) =>
+        (distance <= AuraCatalog.BaseRadius ? armour : 0,
+            distance <= (shieldRadius > 0 ? shieldRadius : AuraCatalog.BaseRadius) ? es : 0);
+
     static (int Armour, int EnergyShield) NearbyPeerRadiantFaith(Player recipient, (int X, int Y) at, double now,
         bool selfCandidate, int selfArmour, int selfEs)
     {
@@ -136,9 +144,10 @@ public static partial class Game
             if (peer.Closed || peer.LeavingArea || peer.PlayerLife == 0 || InTown(peer)) continue;
             if (!RadiantFaithStates.TryGetValue(peer, out var peerState) || !peerState.HasAura || !peerState.InCombatArea)
                 continue;
-            if (Dist(at, peer.Walk.Position(now)) > AuraCatalog.BaseRadius) continue;
-            if (peerState.SelfArmour > bestArmour) bestArmour = peerState.SelfArmour;
-            if (peerState.SelfEnergyShield > bestEs) bestEs = peerState.SelfEnergyShield;
+            var (armour, es) = RadiantFaithAt(Dist(at, peer.Walk.Position(now)), peerState.ShieldRadius,
+                peerState.SelfArmour, peerState.SelfEnergyShield);
+            if (armour > bestArmour) bestArmour = armour;
+            if (es > bestEs) bestEs = es;
         }
         return (bestArmour, bestEs);
     }
@@ -153,6 +162,7 @@ public static partial class Game
 
         var state = RadiantFaithStates.GetOrCreateValue(player);
         var reservationPools = hasOwn ? RadiantFaithReservationPools(player, sources, attributes) : player.Pools;
+        state.ShieldRadius = hasOwn ? ShieldRadiusFor(sources) : 0;
         state.BuildInputs = hasOwn ? RadiantFaithInputsFor(sources, reservationPools) : default;
         (int selfArmour, int selfEs) = hasOwn ? ComputeOwnRadiantFaith(player, state.BuildInputs, reservationPools) : default;
 
@@ -189,6 +199,7 @@ public static partial class Game
             return default;
         state.AppliedInCurrentBuild = false;
         var inputs = RadiantFaithInputsFor(sources, pools);
+        state.ShieldRadius = ShieldRadiusFor(sources);
         if (inputs == state.BuildInputs) return default;
         var (selfArmour, selfEs) = ComputeOwnRadiantFaith(player, inputs, pools);
         state.SelfArmour = selfArmour;
@@ -242,16 +253,23 @@ public static partial class Game
         var ownerAt = owner.Walk.Position(now);
         var minionAt = minion.Monster?.Walk.Position(now) ?? ownerAt;
 
-        if (ownerActive && (minion.Monster is null || Dist(minionAt, ownerAt) <= AuraCatalog.BaseRadius))
+        if (ownerActive)
         {
+            double distance = Dist(minionAt, ownerAt);
             if (RadiantFaithStates.TryGetValue(owner, out var ownerState))
             {
-                ownerArmour = ownerState.SelfArmour;
-                ownerEs = ownerState.SelfEnergyShield;
+                (ownerArmour, ownerEs) = RadiantFaithAt(distance, ownerState.ShieldRadius,
+                    ownerState.SelfArmour, ownerState.SelfEnergyShield);
             }
-            else if (HasRadiantFaithSource(MinionOwnerBaseSources(owner)))
+            else
             {
-                (ownerArmour, ownerEs) = ComputeOwnRadiantFaith(owner, MinionOwnerBaseSources(owner), owner.Pools);
+                var sources = MinionOwnerBaseSources(owner);
+                int radius = ShieldRadiusFor(sources);
+                if ((distance <= AuraCatalog.BaseRadius || distance <= radius) && HasRadiantFaithSource(sources))
+                {
+                    var (armour, es) = ComputeOwnRadiantFaith(owner, sources, owner.Pools);
+                    (ownerArmour, ownerEs) = RadiantFaithAt(distance, radius, armour, es);
+                }
             }
         }
 
@@ -375,6 +393,7 @@ public static partial class Game
         {
             bool inCombatArea = player.PlayerLife > 0 && !InTown(player) && !player.Closed && !player.LeavingArea;
             state.InCombatArea = inCombatArea;
+            state.ShieldRadius = activeOwnSource ? ShieldRadiusFor(sources) : 0;
             SetRadiantFaithAuraActive(state, (selfArmour > 0 || selfEs > 0) && inCombatArea);
 
             var (desiredArmour, desiredEs) = NearbyPeerRadiantFaith(player, player.Walk.Position(now), now,

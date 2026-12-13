@@ -30,9 +30,9 @@ public static class Hierophant
         get(ManaModifiersToDamage) == 0 ? 0 : (int)(((long)get(Stat.MaximumManaPlusPct)
             + get(Stat.MaximumLifeManaAndEnergyShieldPlusPct)) * ManaToDamagePct / 100);
 
-    /// <summary>Sanctuary of Thought: X% per whole 50 unreserved maximum mana, the product capped at 100.</summary>
-    public static int AreaFromMana(int perStep, int unreservedMana) =>
-        perStep <= 0 ? 0 : (int)Math.Min(AreaCap, (long)perStep * (Math.Max(0, unreservedMana) / ManaPerAreaStep));
+    /// <summary>Sanctuary of Thought: X% per whole 50 unreserved maximum mana, capped at 100 by default.</summary>
+    public static int AreaFromMana(int perStep, int unreservedMana, int cap = 0) =>
+        perStep <= 0 ? 0 : (int)Math.Min(cap > 0 ? cap : AreaCap, (long)perStep * (Math.Max(0, unreservedMana) / ManaPerAreaStep));
 
     public sealed class State
     {
@@ -107,7 +107,8 @@ public static class Hierophant
                 if (totem.Life >= totem.MaxLife) carry.Life = 0;
             }
         int perStep = Raw(player, AreaPerUnreservedMana);
-        int area = alive && perStep != 0 ? AreaFromMana(perStep, UnreservedMana(player)) : 0;
+        int area = alive && perStep != 0
+            ? AreaFromMana(perStep, UnreservedMana(player), Raw(player, PassiveBuffAuras.ManaAreaCap)) : 0;
         changed = (totems, area) != (state.Totems, state.ManaArea);
         (state.Totems, state.ManaArea) = (totems, area);
         if (changed)
