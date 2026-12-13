@@ -462,6 +462,7 @@ public static partial class Game
         using var snapshot = new PlayerStatScope(player, fresh: true);
         var playerStats = CharacterPlayerStats(player);
         var actualCaster = totem is not null || placedMine.HasValue ? TotemCasterStats(playerStats) : null;
+        if (totem is not null) SetTotemCrusade(player, totem.At, actualCaster!);
         var admittedGem = capturedSkill ?? SupportedSkill(player, skillId);
         bool projectileDamage = admittedGem.WildStrikeFollowupElement is null or DamageType.Cold;
         var own = admittedGem.Stats;
@@ -579,9 +580,9 @@ public static partial class Game
         int addedChaos = sacrifice?.AddedChaos() ?? 0;
         string hand = spell ? "spell" : "main_hand";
         var hitInputs = SupportedHitInputsFor(player, skillId, area: false, weapon: handWeapon, capturedGem: admittedGem,
-            projectile: true, addedChaos: addedChaos, totem: totem is not null, projectileTotemLife: totem?.MaxLife);
+            projectile: true, addedChaos: addedChaos, totem: totem is not null, projectileTotemLife: totem?.MaxLife, totemAt: totem?.At);
         var areaHitInputs = SupportedHitInputsFor(player, skillId, area: true, weapon: handWeapon, capturedGem: admittedGem,
-            projectile: true, addedChaos: addedChaos, totem: totem is not null, projectileTotemLife: totem?.MaxLife);
+            projectile: true, addedChaos: addedChaos, totem: totem is not null, projectileTotemLife: totem?.MaxLife, totemAt: totem?.At);
         string poisonHand = hitInputs?.Secondary == true ? "secondary" : hand;
         if (!spell) otherWarcryExertions += MeleeWarcryTriggersFor(criticalRoll)?.Count ?? 0;
         int totalExertWarcries = spell ? 0 : (cryExerted ? 1 : 0) + otherWarcryExertions + (rallyingDamage.HasValue ? 1 : 0);

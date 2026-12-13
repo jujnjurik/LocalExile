@@ -6,7 +6,7 @@ namespace GameServer.Gateway.Tests;
 [Collection("Gateway")]
 public class ItemTriggersAndAttacksBatch24Tests
 {
-    static Item MakeItemWithMods(string baseId, params string[] modIds)
+    internal static Item MakeItemWithMods(string baseId, params string[] modIds)
     {
         var baseType = Program.Items.Find(baseId) ?? throw new InvalidOperationException($"Missing base {baseId}");
         var mods = modIds.Select(id =>

@@ -5,6 +5,75 @@ namespace GameServer.Gateway.Tests;
 [Collection("Gateway")]
 public sealed class Q3HooksTests
 {
+    sealed class NoCrit : Random
+    {
+        public override int Next(int maxValue) => maxValue - 1;
+    }
+
+    [Theory]
+    [InlineData(41, 41, 0, 0)]
+    [InlineData(41, 39, 3, 30)]
+    [InlineData(39, 41, 3, 0)]
+    [InlineData(39, 39, 2, 30)]
+    [InlineData(41, 39, 4, 50)]
+    [InlineData(39, 39, 3, 50)]
+    [InlineData(39, 41, 4, 0)]
+    public async Task Allied_totem_cast_and_hit_follow_its_own_position(int ownerX, int proxyX, int others, int speed)
+    {
+        using var fixture = new MinionUtilityTests.Fixture(new NoCrit());
+        var p = fixture.Player;
+        ushort skill = fixture.Equip(("Ice Nova", 1)).Single();
+        var guardian = new Player(p.Layout, 1, 2)
+        {
+            Instance = p.Instance, PlayerLife = 100, Connection = { PlayerSent = true }, LeagueModule = p.LeagueModule,
+        };
+        guardian.Character.Name = "Guardian" + Guid.NewGuid().ToString("N");
+        guardian.Clock.Start();
+        p.Instance.AddPlayer(p);
+        p.Instance.AddPlayer(guardian);
+        double now = Game.AreaTime(p);
+        guardian.Walk.Teleport(100, 100, now);
+        p.Walk.Teleport(100 + ownerX, 100, now);
+        using var source = GameEvents.PlayerStatSources.Add("Game", (player, stats) =>
+        {
+            var copy = new Dictionary<uint, int>(stats);
+            copy[Stat.SpellMinimumAddedLightningDamage] = copy[Stat.SpellMaximumAddedLightningDamage] = 10000;
+            return copy;
+        });
+        using var installed = Game.InstallAscendancyBuffs();
+        var proxy = new TotemState.Totem(10, skill, (100 + proxyX, 100), 100, now + 30, null);
+        p.Totems.Place(proxy, 5, now);
+        for (uint i = 0; i < others; i++)
+            guardian.Totems.Place(new(20 + i, skill, (110, 100), 100, now + 30, null), 5, now);
+        // Peer grants read the passive source cache before per-player stat events.
+        Game.PlayerStatValues(guardian);
+        var passives = guardian.StatSourcesCache!.Sources;
+        passives[PassiveBuffAuras.GuardianSpeed] = 30;
+        passives[PassiveBuffAuras.GuardianMore] = 15;
+        passives[PassiveBuffAuras.GuardianThreshold] = 5;
+        Assert.Equal(30, Game.GuardianAt(p, (139, 100), now).Speed);
+        Game.StepGuardian(p, now);
+        Assert.Equal(ownerX <= 40 ? 30 : 0, Game.GuardianAt(p, p.Walk.Position(now), now).Speed);
+        var gem = Game.SupportedSkill(p, skill);
+        var expected = SpellCastTiming.ForSkill(Program.Skills, gem.Effect, speed)!.Value.DurationMilliseconds;
+        Assert.Equal(expected!.Value / 1000d, Game.TotemCastSeconds(p, skill, proxy.At)!.Value, 4);
+        var target = new SpawnedMonster("target", new(140, 100, 0), 0, 0, 100000)
+            { ObjectId = 99, Hostile = true, Life = 100000, NoRewards = true };
+        p.Area.Monsters[99] = target;
+        p.Area.Grid.Set(new(99), (140, 100));
+        var session = Game.ProjectilesFor(p);
+        try
+        {
+            Game.ReleaseTotemNova(p, session, proxy, 30, 1);
+            var inputs = Game.SupportedHitInputsFor(p, skill, area: true, totem: true)!;
+            int Base(uint key) => key == PassiveBuffAuras.CrusadeDamage ? 0 : inputs.Get(key);
+            var range = Game.SupportedHitFrom(inputs with { Get = Base }, suppress: false).Scale(proxyX <= 40 ? 1.15 : 1);
+            Assert.True(range.MinTotal > 100);
+            Assert.InRange(100000 - (long)target.Life, Math.Floor(range.MinTotal), Math.Ceiling(range.MaxTotal));
+        }
+        finally { session.Invalidate(); await session.OutputCompleted; }
+    }
+
     [Fact]
     public void Mixed_roster_recalculates_at_boundary_death_and_expiration()
     {

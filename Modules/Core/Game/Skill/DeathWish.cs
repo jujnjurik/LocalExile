@@ -189,12 +189,13 @@ public static partial class Game
                         || MonsterAsleep(player, id) || Dist(monster.Walk.Position(now), at) > radius
                         || !MonsterPresent(player, id, monster))
                         continue;
-                    int targetCrit = CalculatedRiskChance(player, monster, 600, playerStats, source.Stats, spell: true, at: now);
+                    int targetCrit = CalculatedRiskChance(player, monster, 600, playerStats, source.Stats, spell: true, at: now, rawBase: true);
                     bool critical = RollCriticalStrike(player, targetCrit, source.Stats, attack: false, criticalRoll, playerStats);
                     var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster,
                         spellPacket.Roll(rng, hitRolls.DamageExtraRolls), critical: critical, attack: false, now, mods,
                         PenetrationAgainst(player, id, now, penetration),
                         hitRolls.InvertsResistance(rng), rng, trapOrMine: false, spell: true);
+                    damage = ItemSkillCriticalDamage(player, monster, damage, critical, source, playerStats, now);
                     int chaos = MonsterHitChaosDamage(monster, resisted, spell: true, now, damage, takenRules);
                     if (ApplyTypedMonsterHitLocked(player, monster, damage, chaos, playerStats: playerStats) is not { } accepted)
                         continue;

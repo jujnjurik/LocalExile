@@ -79,17 +79,19 @@ public static partial class Game
         return caster;
     }
 
-    public static double? TotemCastSeconds(Player player, ushort skill)
+    public static double? TotemCastSeconds(Player player, ushort skill, (int X, int Y)? at = null)
     {
         var gem = SupportedSkill(player, skill);
-        if (SkillsFor(player).IsAttack(gem.Effect)) return TotemAttackSeconds(player, skill);
-        var stats = MergeSkillStats(CharacterPlayerStats(player), gem.Stats);
+        var owner = CharacterPlayerStats(player);
+        int delta = at is { } origin ? TotemSpeedDelta(player, origin, owner) : 0;
+        if (SkillsFor(player).IsAttack(gem.Effect))
+            return SupportedAttackTiming(player, skill, null, clampToTick: true, proxy: true, auraSpeed: delta).Seconds;
+        var stats = MergeSkillStats(owner, gem.Stats);
         int Get(uint key) => stats.GetValueOrDefault(key);
         // is_totem describes the placement skill. The proxy casts the underlying spell with its support penalty.
         int Read(uint name) => name == Stat.IsTotem ? 0 : Get(name);
-        var owner = CharacterPlayerStats(player);
         int speed = FinalCastSpeedPct(Read, player,
-            CastSpeedPct(owner)
+            CastSpeedPct(owner) + delta
             + GolemStat(gem.Stats, Stat.BaseCastSpeedPlusPct) + Get(Stat.TotemSkillCastSpeedPlusPct)
             + TaggedCastSpeedBonusPct(player, gem.Effect, owner.GetValueOrDefault, gem.Stats.GetValueOrDefault));
         return SpellCastTiming.ForSkill(SkillsFor(player), gem.Effect, speed)?.DurationMilliseconds is int ms
@@ -248,7 +250,7 @@ public static partial class Game
             totem.NextCast = now + .25;
             return;
         }
-        if (TotemCastSeconds(player, totem.SkillId) is not double seconds) return;
+        if (TotemCastSeconds(player, totem.SkillId, totem.At) is not double seconds) return;
 
         var aim = corpse?.Walk.Position(now) ?? totem.At;
         uint target = corpse?.ObjectId ?? 0;
@@ -362,7 +364,7 @@ public static partial class Game
                 }
             }
             if ((formation is null && target.Monster is null && summon is null && golem is null)
-                || TotemCastSeconds(player, totem.SkillId) is not double seconds)
+                || TotemCastSeconds(player, totem.SkillId, totem.At) is not double seconds)
             {
                 if (nativeChannel) StopTotemChannel(totem, bytes);
                 continue;

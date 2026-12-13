@@ -189,6 +189,7 @@ public static partial class Game
                 hitRolls.RollWithExtraRolls(packet, rng, hitRolls.DamageExtraRolls), critical: critical, attack: true, now, mods,
                 PenetrationAgainst(player, id, now, penetration),
                 hitRolls.InvertsResistance(rng), rng, trapOrMine: false, spell: false);
+            damage = ItemSkillCriticalDamage(player, monster, damage, critical, gem, playerStats, now);
             int chaos = MonsterHitChaosDamage(monster, resisted, spell: false, now, damage, takenRules);
             if (ApplyTypedMonsterHitLocked(player, monster, damage, chaos, playerStats: playerStats) is not { } accepted)
                 continue;
