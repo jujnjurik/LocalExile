@@ -1346,7 +1346,7 @@ public static partial class Game
                     GameEvents.ResolveRequirementAttribute(player, Stat.Intelligence, Math.Max(intel, requirement)));
             }
             (inactive, active) = ResolveRestrictedEquipment(qualifying, equipment, level ?? player.Pools.Level,
-                Totals, before, exemptions, catalog.Mods);
+                Totals, before, exemptions, catalog.Mods, recoverAfterDeactivation: attributeRules is not null);
         }
         if (invalidOffHand != 0) inactive.Add(invalidOffHand);
         if (invalidHelmet != 0) inactive.Add(invalidHelmet);

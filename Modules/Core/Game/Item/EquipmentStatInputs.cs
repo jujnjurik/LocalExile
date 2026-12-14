@@ -53,11 +53,12 @@ public static partial class Game
     static (HashSet<uint> Inactive, IReadOnlyList<Item> Active) ResolveRestrictedEquipment(
         IReadOnlyList<ItemModStats.Worn> worn, IReadOnlyList<(byte Row, InventoryItem Item)> equipment, int level,
         Func<IReadOnlyList<ItemModStats.Worn>, (int Str, int Dex, int Int)> attributes, IReadOnlySet<uint>? previous,
-        IReadOnlySet<uint> exemptions, ModCatalog mods)
+        IReadOnlySet<uint> exemptions, ModCatalog mods, bool recoverAfterDeactivation = false)
     {
         (HashSet<uint> Inactive, IReadOnlyList<Item> Active) Resolve(IReadOnlyList<ItemModStats.Worn> candidates)
         {
-            var (inactive, active) = ItemModStats.ResolveEquipment(candidates, level, attributes, previous, mods);
+            var (inactive, active) = ItemModStats.ResolveEquipment(candidates, level, attributes, previous, mods,
+                recoverAfterDeactivation);
             if (exemptions.Count > 0)
             {
                 var exempt = candidates.Where(w => exemptions.Contains(w.Id) && inactive.Contains(w.Id))
