@@ -121,10 +121,13 @@ public static class UtilityFlasks
         (Stat.LocalUniqueFlaskItemQuantityPlusPctWhileHealing, Stat.BaseItemFoundQuantityPlusPct, 1, false),
         (Stat.LocalUniqueFlaskLightRadiusPlusPctWhileHealing, Stat.LightRadiusPlusPct, 1, false),
         (Stat.LocalUniqueFlaskResistAllElementsPctDuringFlaskEffect, Stat.BaseResistAllElementsPct, 1, false),
-        // Bottled Faith: increased critical strike chance against enemies on consecrated ground (Game.CriticalChanceOn),
-        // and the increased damage taken that consecrated ground created during the effect applies (FlaskGrounds).
+        // Bottled Faith: critical strike chance (increased and added base) against enemies on consecrated ground
+        // (Game.CriticalChanceOn), and the increased damage taken that consecrated ground created during the effect
+        // applies (FlaskGrounds).
         (Stat.LocalUniqueFlaskCriticalStrikeChancePlusPctVsEnemiesOnConsecratedGroundDuringFlaskEffect,
             FlaskGrounds.VsConsecratedCriticalStat, 1, false),
+        (Stat.LocalFlaskCriticalStrikeChanceAgainstEnemiesOnConsecratedGroundPctDuringEffect,
+            FlaskGrounds.VsConsecratedBaseCriticalStat, 1, false),
         (Stat.LocalFlaskDuringEffectEnemyDamageTakenPlusPctOnConsecratedGround, FlaskGrounds.EnemyDamageTakenStat, 1, false),
         // Cinderswallow Urn: recovery on kill (KillRecovery.From reads the merged player stats), and the increased damage
         // taken retained by each ignite applied during the effect (MonsterIgnites), plus Betrayal veiled flask mods.
@@ -224,7 +227,8 @@ public static class UtilityFlasks
         Stat.ExplodeEnemiesFor10PctLifeAsRandomElementOnKillChancePct,
         Stat.ImmuneToCorruptedBlood,
         Stat.BaseItemFoundQuantityPlusPct,   // ItemQuantityFactor
-        FlaskGrounds.VsConsecratedCriticalStat, FlaskGrounds.EnemyDamageTakenStat,   // Bottled Faith
+        FlaskGrounds.VsConsecratedCriticalStat, FlaskGrounds.VsConsecratedBaseCriticalStat,
+        FlaskGrounds.EnemyDamageTakenStat,   // Bottled Faith
         Stat.RecoverPctMaximumLifeOnKill, Stat.RecoverPctMaximumManaOnKill, Stat.RecoverEnergyShieldPctOnKill,
         IgnitedDuringEffectTakenStat,   // Cinderswallow Urn
         Stat.LifeLeechExpectedIgniteDamagePermyriad,

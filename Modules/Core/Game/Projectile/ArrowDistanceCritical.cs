@@ -17,5 +17,5 @@ public static partial class Game
     }
 
     static ArrowDistanceCritical CaptureArrowDistanceCritical(Player player, int maximum, int blinded, Func<long, int> chance) =>
-        new(maximum, blinded, GroundCriticalWith(player, extra => ActorScale.Saturate(extra), blinded, poisoned: 0), chance);
+        new(maximum, blinded, GroundCriticalWith(player, (extra, _) => ActorScale.Saturate(extra), blinded, poisoned: 0), chance);
 }
