@@ -30,8 +30,8 @@ public static partial class Game
             if (cycle.Use(every) && roll is not null) roll.Forced = true;
     }
 
-    static int LowestStrengthOrIntelligenceCriticalIncrease(CharacterStats.Pools pools, int enabled) =>
-        enabled != 0 ? Math.Min(pools.Strength, pools.Intelligence) : 0;
+    static int LowestStrengthOrIntelligenceCriticalIncrease(CharacterStats.Pools pools, int perPoint) =>
+        perPoint != 0 ? ActorScale.Saturate((long)perPoint * Math.Min(pools.Strength, pools.Intelligence)) : 0;
 
     static void LoseLifeOnCriticalStrikeLocked(Player player, int percent, double now)
     {
