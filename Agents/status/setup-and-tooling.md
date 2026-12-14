@@ -165,7 +165,9 @@ Part of [Status](../Status.md); what to build next in this area is in
   the shared hook system for modules and mods. `InstancePacks` lets them change an instance's packs before the draw.
   Changes to `DerivedStats`, pool, source and skill subscriptions refresh the affected player stats on the next frame.
   A mod runs in every league unless it requires listing. On unload the host releases its subscriptions and switches
-  (`ChatRoutes.Use`, `ExchangeRateStore.Use`). `GameServer.Modding` is only
+  (`ChatRoutes.Use`, `ExchangeRateStore.Use`).
+  `AttributeResolution` lets mods resolve attributes and requirements before equipment qualification and resource pools.
+  `GameServer.Modding` is only
   the loader contract and host services (`IMod`, `IModule`, `League`, the context) and depends on nothing of the server;
   `IPlayer`, `IPlayerWorld` (`Program.WorldOf`) and build imports (`CharacterBuildApi.For(mod)`)
   are the Gateway's. A subscriber that throws is logged and skipped.
