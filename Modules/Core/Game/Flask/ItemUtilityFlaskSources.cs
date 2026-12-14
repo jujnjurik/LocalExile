@@ -52,6 +52,8 @@ public static partial class Game
         (Stat.LocalUniqueFlaskMaximumAddedLightningDamageToSpellsDuringFlaskEffect, Stat.SpellMaximumAddedLightningDamage, false),
         (Stat.LocalUniqueFlaskPhysicalDamagePctConvertedToLightningDuringFlaskEffect, Stat.PhysicalDamagePctToConvertToLightning, false),
         (Stat.LocalUniqueFlaskLightningResistancePenetrationPctDuringFlaskEffect, Stat.BaseReduceEnemyLightningResistancePct, false),
+        (Stat.LocalUniqueVinktarsFlaskShockEffectPlusPctDuringFlaskEffect, Stat.ShockEffectPlusPct, false),
+        (Stat.LocalUniqueVinktarsFlaskShockProliferationRadiusDuringFlaskEffect, Stat.UniqueVinktarsFlaskShockProliferationRadius, false),
         (Stat.LocalUniqueFlaskVaalSkillDamagePlusPctFinalDuringFlaskEffect, Stat.SoulRipperVaalSkillDamagePlusPctFinal, false),
         (Stat.LocalUniqueFlaskVaalSkillSoulCostPlusPctDuringFlaskEffect, Stat.NonAuraVaalSkillsSoulRequirementPlusPct, false),
         (Stat.LocalUniqueFlaskVaalSkillSoulGainPreventationDurationPlusPctDuringFlaskEffect,
@@ -90,6 +92,9 @@ public static partial class Game
 
     static readonly uint[] KiaraClientImmunities = [Stat.BaseImmuneToChill, Stat.ImmuneToChill,
         Stat.BaseImmuneToFreeze, Stat.ImmuneToFreeze, Stat.BaseCannotBeStunned, Stat.CannotBeStunned, Stat.ImmuneToCurses];
+
+    /// <summary>The numeric and flag rows of unique utility flasks (local stat, character stat, flag), for tests.</summary>
+    internal static IReadOnlyList<(uint Local, uint Target, bool Flag)> ItemUtilityFlaskRows => ItemUtilityFlaskSources;
 
     static bool CharacterUtilitySource(UtilityFlasks.Active effect, UtilityFlasks.Source source) =>
         Array.IndexOf(KiaraClientImmunities, source.Stat) < 0
