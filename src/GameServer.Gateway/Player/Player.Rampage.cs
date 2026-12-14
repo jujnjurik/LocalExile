@@ -135,6 +135,10 @@ public sealed partial class Player
         long fallbackMovementPct = movementPctOverride is int overridePct
             ? overridePct
             : (long)Pools.MovementVelocityPct + (Pools.FixedMovementVelocity ? 0 : Rampage.Current.MovementPercent);
+        // Predictive does not wait for a lockstep frame, but once published it uses the same final movement stat.
+        // That stat already includes Rampage and the derived modifiers. Explicit skill overrides still win.
+        if (movementPctOverride is null && !Connection.LockstepClient && Frames.Area is { } area && area.Stats.HasWritten(Id))
+            fallbackMovementPct = area.Stats.WrittenValue(Id, Stat.MovementVelocityPlusPct);
         Walk.SetSpeed(Math.Max(1, Program.WalkSpeed * (100L + fallbackMovementPct) / 100.0
             * (Program.GameLogicOrNull?.PlayerActionFactor(this)
                 ?? ElementalAilments.ActionFactor(at)) * extra * channel), at);
