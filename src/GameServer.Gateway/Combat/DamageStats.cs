@@ -137,14 +137,55 @@ public static class DamageStats
         + SpellAttackIncrease(get, wieldingWand, retaliation, includeIronWill: false)
         + AttackStrengthBonus(get, melee, projectile, type == DamageType.Physical, wieldingWand, retaliation);
 
+    public const uint StrengthDamagePerTenInstead = Stat.StrengthDamageBonusGrantsMeleePhysicalDamagePlus3PctPer10StrengthInstead;
+
+    /// <summary>A stat of the server's own (no client id): additional % of Strength's damage bonus per complete 10 Strength, on
+    /// top of whichever rule applies. The native stat above stays the retail 3% per 10; a mod that wants a different
+    /// coefficient grants the difference here, and every consumer of the bonus (the melee physical pool, Iron Will, Iron Grip)
+    /// reads it the same.</summary>
+    public static uint StrengthDamageExtraPerTen
+    {
+        get
+        {
+            var catalog = Program.Stats;
+            var cached = _extraPerTen;
+            if (cached is null || !ReferenceEquals(cached.Catalog, catalog))
+                _extraPerTen = cached = new(catalog, catalog.Id("strength_damage_bonus_extra_percent_per_10_strength"));
+            return cached.Id;
+        }
+    }
+
+    sealed record ServerStatId(StatCatalog Catalog, uint Id);
+    static ServerStatId? _extraPerTen;
+
+    /// <summary>The retail coefficient of strength_damage_bonus_grants_melee_physical_damage_+3%_per_10_strength_instead.</summary>
+    public const int StrengthDamageRetailPerTen = 3;
+
     internal static long InherentStrengthDamage(long strength, bool ironFortress) =>
-        ironFortress ? Math.Max(0, strength) / 10 * 3 : Math.Max(0, strength) / 5;
+        ironFortress ? Math.Max(0, strength) / 10 * StrengthDamageRetailPerTen : Math.Max(0, strength) / 5;
+
+    /// <summary>Strength's damage bonus: floor(Strength / 5), or 3 for each complete 10 Strength while the stat
+    /// strength_damage_bonus_grants_melee_physical_damage_+3%_per_10_strength_instead is not zero (the value is the item's
+    /// roll of the flag, not a coefficient), plus <paramref name="extraPerTen"/> for each complete 10 Strength. Zero when the
+    /// inherent bonus is removed, whatever the item says. The melee physical pool and the Iron Will / Iron Grip bonuses
+    /// both come from here.</summary>
+    public static int StrengthDamageBonus(int strength, bool noInherent, int perTenInstead, int extraPerTen = 0) =>
+        StrengthDamageBonus((long)strength, noInherent, perTenInstead, extraPerTen);
+
+    internal static int StrengthDamageBonus(long strength, bool noInherent, int perTenInstead, int extraPerTen)
+    {
+        if (noInherent) return 0;
+        long s = Math.Max(0, strength);
+        long bonus = InherentStrengthDamage(s, perTenInstead != 0) + (long)extraPerTen * (s / 10);
+        return (int)Math.Clamp(bonus, int.MinValue, int.MaxValue);
+    }
+
     public static double StrengthDamageBonus(Func<uint, int> get)
     {
         int disabled = get(Stat.GainNoInherentBonusFromStrength) != 0 ? 1 : 0;
         long strength = (long)get(Stat.Strength) + get(Stat.MeleeDamageBonusAttributesFromJewels);
-        double code = disabled != 0 ? 0 : InherentStrengthDamage(strength,
-            get(Stat.StrengthDamageBonusGrantsMeleePhysicalDamagePlus3PctPer10StrengthInstead) != 0);
+        double code = disabled != 0 ? 0 : StrengthDamageBonus(strength, noInherent: false,
+            get(StrengthDamagePerTenInstead), get(StrengthDamageExtraPerTen));
         return !Quantities.HasOverrides ? code : Quantities.OfDouble("strength_damage_bonus", code, StrengthBonusInputs, [strength, disabled]);
     }
 

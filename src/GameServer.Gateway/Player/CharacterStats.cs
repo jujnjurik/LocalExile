@@ -178,6 +178,8 @@ public static class CharacterStats
         public int BaseSpellDodgeChance { get; init; }
         public int MeleeDamageBonusAttributesFromJewels { get; init; }
         public bool IronFortressStrengthBonus { get; init; }
+        /// <summary>Additional % of Strength's damage bonus per complete 10 Strength (the server's own stat, see DamageStats.StrengthDamageExtraPerTen).</summary>
+        public int StrengthDamageExtraPerTen { get; init; }
         public bool NoEnergyShield { get; init; }
         public bool NoEnergyShieldFromIntelligence { get; init; }
         public bool EnergyShieldAdditiveModifiersInsteadApplyToWard { get; init; }
@@ -572,8 +574,9 @@ public static class CharacterStats
             attackSpeedIncreased = (int)Math.Clamp(Quantities.Of("character_attack_speed_with_accuracy", attackSpeedIncreased,
                 s_characterAttackSpeedWithAccuracyInputs, [b.AttackSpeedPct, accuracy, b.AttackSpeedPer150Accuracy]), int.MinValue, int.MaxValue);
         int attackSpeedPct = ResolveAttackSpeed(attackSpeedIncreased, b.AttackSpeedMorePct);
-        int meleeStrBonus = b.NoStrengthBonuses ? 0 : (int)Math.Clamp(DamageStats.InherentStrengthDamage(
-            str + (long)b.MeleeDamageBonusAttributesFromJewels, b.IronFortressStrengthBonus), int.MinValue, int.MaxValue);
+        int meleeStrBonus = b.NoStrengthBonuses ? 0 : DamageStats.StrengthDamageBonus(
+            str + (long)b.MeleeDamageBonusAttributesFromJewels, noInherent: false,
+            b.IronFortressStrengthBonus ? 1 : 0, b.StrengthDamageExtraPerTen);
         if (hasOverrides)
             meleeStrBonus = (int)Math.Clamp(Quantities.Of("melee_physical_damage_+%_from_strength", meleeStrBonus, s_meleePhysFromStrInputs,
                 [str + (long)b.MeleeDamageBonusAttributesFromJewels, b.NoStrengthBonuses ? 1m : 0m]), int.MinValue, int.MaxValue);
