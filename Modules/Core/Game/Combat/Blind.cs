@@ -589,6 +589,7 @@ public static partial class Game
         internal long MoreVsLowLife { get; init; }
         internal long MoreVsOtherLife { get; init; }
         internal int Per100Increase { get; init; }
+        internal int ConsecratedBase { get; init; }
         public PoisonedCritical? Poisoned { get; init; }
         public GroundCritical(int? profane, int? consecrated, int? both) : this(profane, consecrated, both, null, null, null) { }
         public void Deconstruct(out int? profane, out int? consecrated, out int? both) =>
@@ -635,6 +636,7 @@ public static partial class Game
         }
         return root with
         {
+            ConsecratedBase = consecratedBase,
             Per100Increase = per100,
             Poisoned = poisoned == 0 ? null : new(with(poisoned, 0),
                 blinded == 0 ? null : with((long)poisoned + blinded, 0), WithChill(poisoned)),

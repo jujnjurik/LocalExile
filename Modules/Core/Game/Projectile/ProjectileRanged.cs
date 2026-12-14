@@ -124,7 +124,7 @@ public static partial class Game
             long increased = player.Pools.CriticalStrikeChancePct
                 + JewelRound5AttackCriticalChanceBonusPct(character, AttackHand.Main);
             distanceCritical = CaptureArrowDistanceCritical(player, arrowDistanceCrit, Get(VsBlindedCriticalStat),
-                extra => AttackBaseCriticalStrike.ChanceOfBase(basis, increased + extra, RawCritical));
+                (extra, addedBase) => AttackBaseCriticalStrike.ChanceOfBase(ActorScale.Saturate((long)basis + addedBase), increased + extra, RawCritical));
         }
         long additionalBlindedIncreased = PlayerHitDamage.VsBlindedDamageStat is var blindedDamageKey
             ? character.GetValueOrDefault(blindedDamageKey) : 0;

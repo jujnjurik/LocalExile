@@ -1998,9 +1998,9 @@ public static partial class Game
         SupportedCriticalChanceFor(player, SupportedSkill(player, skillId), release, extraIncrease, weaponCritical,
             extraBaseCrit, null, projectileContact);
 
-    static int SupportedCriticalChanceFor(Player player, SupportedGem gem, bool release, long extraIncrease,
+    internal static int SupportedCriticalChanceFor(Player player, SupportedGem gem, bool release, long extraIncrease,
         int? weaponCritical, int extraBaseCrit, IReadOnlyDictionary<uint, int>? caster, bool projectileContact = false,
-        Action<Func<long, int>>? captureAttackChance = null)
+        Action<Func<long, int, int>>? captureAttackChance = null)
     {
         var hitPlan = SkillHitPlan.ForSkill(SkillsFor(player), gem.Effect, gem.Level, gem.Quality);
         if (!hitPlan.CanHit && gem.Stats.GetValueOrDefault(Stat.InfernalBoltBaseFireDamagePctMaximumLife) <= 0) return 0;
@@ -2086,9 +2086,9 @@ public static partial class Game
             {
                 int siphonPerCharge = Own(Stat.CriticalStrikeChancePlusPctFinalPerPowerChargeFromPowerSiphon);
                 double siphonFactor = 1 + (double)siphonPerCharge * Player(Stat.CurrentPowerCharges) / 100;
-                captureAttackChance(additional =>
+                captureAttackChance((additional, addedBase) =>
                 {
-                    int captured = AttackBaseCriticalStrike.ChanceOfBase(basis, increased + additional, Player, Own, meleeMore);
+                    int captured = AttackBaseCriticalStrike.ChanceOfBase(ActorScale.Saturate((long)basis + addedBase), increased + additional, Player, Own, meleeMore);
                     return siphonPerCharge == 0 ? captured : (int)Math.Clamp(captured * siphonFactor, 0, 10_000);
                 });
             }

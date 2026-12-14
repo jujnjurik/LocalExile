@@ -184,4 +184,92 @@ public sealed class GroundCriticalTests : IDisposable
             Game.CriticalChanceOn(player, 7, BrandChance(0, 0), null, brandGround));
         Assert.Equal(BrandChance(0, 0), Game.CriticalChanceOn(player, 8, BrandChance(0, 0), null, brandGround));
     }
+
+    [Fact]
+    public void Arrow_distance_critical_chance_includes_consecrated_base_crit_and_scales_distance_once()
+    {
+        var player = CreatePlayer("arrow-faith");
+        SetupGroundMonsters(player);
+        StartConsecratedCritFlask(player, baseCritPermyriad: 200, increasedCritPct: 20, effect: 1.5);
+
+        // Captured arrow distance snapshot (ordinary bow attack pattern in ProjectileRanged):
+        // 5% base crit + 100% increased, +40% distance ramp at 70, flask adds +3% base and +30% increased on consecrated ground.
+        var arrowStats = new Dictionary<uint, int>
+        {
+            [Stat.ArrowCriticalStrikeChancePlusPctMaxAsDistanceTravelledIncreases] = 40,
+            [Stat.CriticalStrikeChancePlusPct] = 100,
+        };
+        var captured = Game.CaptureArrowDistanceCritical(player, 40, 100,
+            (increase, addedBase) => AttackBaseCriticalStrike.ChanceOfBase(
+                ActorScale.Saturate(500L + addedBase), 100 + increase, _ => 0));
+
+        int AtDistance(uint target, double distance)
+        {
+            int chance = captured.On(player, target, distance);
+            return Game.TargetStateCriticalChance(player, player.Area.Monsters[target], chance,
+                arrowStats, skillStats: null, spell: false, includeFullLifeIncrease: true, at: 1, targetId: target, melee: false);
+        }
+
+        Assert.Equal(1000, AtDistance(8, 35)); // outside ground, ramp 0: 5% * 200% = 10%
+        Assert.Equal(1200, AtDistance(8, 70)); // outside ground, ramp +40% applied once: 5% * 240% = 12%
+        Assert.Equal(2160, AtDistance(7, 70)); // inside ground: (5% + 3%) * (200% + 40% + 30%) = 8% * 270% = 21.6%
+
+        player.FlaskGrounds.SetBlinded(7, true, () => 99);
+        player.FlaskGrounds.SetProfane(7, true, true, 1, () => 100);
+        Assert.Equal(3760, AtDistance(7, 70)); // +100% blinded + 100% profane: 8% * 470% = 37.6%
+
+        // Supported bow skill gem path (ProjectileRelease + GemSupports.Rules captureAttackChance).
+        player.FlaskGrounds.SetBlinded(7, false, () => 99);
+        player.FlaskGrounds.SetProfane(7, false, false, 2, () => 100);
+        using var exemptions = GameEvents.RequirementExemptions.Add("Game",
+            p => ReferenceEquals(p, player)
+                ? [.. Game.ItemsOf(p).EquipmentSnapshot().Select(e => e.Item.Id)]
+                : []);
+        using var bowStats = GameEvents.PlayerStatSources.Add("Game", (p, s) =>
+        {
+            if (!ReferenceEquals(p, player)) return s;
+            return new Dictionary<uint, int>(s)
+            {
+                [Stat.CriticalStrikeChancePlusPct] = s.GetValueOrDefault(Stat.CriticalStrikeChancePlusPct) + 100,
+                [Stat.CriticalStrikeChancePlusPctVsBlindedEnemies] = 100,
+                [Stat.ArrowCriticalStrikeChancePlusPctMaxAsDistanceTravelledIncreases] = 40,
+            };
+        });
+        var bow = ItemCatalog.Create(Program.Items.Find("Metadata/Items/Weapons/TwoHandWeapons/Bows/Bow1")!) with
+        {
+            Sockets = [new(SocketColour.Green, MakeGem("Split Arrow"))],
+        };
+        Game.ItemsOf(player).Add(PlayerInventories.Weapon1, 0, 0, bow);
+        player.Pools = Game.PoolsFor(player, 90);
+        Assert.Equal(100, player.Pools.CriticalStrikeChancePct);
+        Assert.Equal(100, player.Pools.VsBlindedCriticalPct);
+
+        var splitArrow = Game.GemSkillEffects(player).Single(s => s.Name == "Split Arrow");
+        int bowBase = Game.WeaponProfileFor(player, activeSet: true).Critical;
+        Game.ArrowDistanceCritical? gemDistanceCrit = null;
+        var splitArrowSupported = Game.SupportedSkill(player, splitArrow.Id);
+        int plain = Game.SupportedCriticalChanceFor(player, splitArrowSupported, release: true,
+            extraIncrease: 0, weaponCritical: null, extraBaseCrit: 0, caster: null, projectileContact: true,
+            captureAttackChance: roll => gemDistanceCrit = Game.CaptureArrowDistanceCritical(player, 40,
+                player.Pools.VsBlindedCriticalPct, roll));
+        var vsGround = Game.SupportedCriticalChanceVsGround(player, splitArrow.Id, release: true);
+        Assert.NotNull(gemDistanceCrit);
+
+        // Close range (<= 35): falls back to CriticalChanceOn(..., vsGround).
+        Assert.Equal(bowBase * 200 / 100, Game.CriticalChanceOn(player, 8, plain, null, vsGround, applyTargetStateFactors: false));
+        Assert.Equal((bowBase + 300) * 230 / 100, Game.CriticalChanceOn(player, 7, plain, null, vsGround, applyTargetStateFactors: false));
+        // Long range (70): uses captured distance callback with ConsecratedBase and applies ramp once.
+        var gemPlayerStats = Game.CharacterPlayerStats(player);
+        int GemAtDistance(uint target, double distance)
+        {
+            int chance = gemDistanceCrit!.On(player, target, distance);
+            return Game.TargetStateCriticalChance(player, player.Area.Monsters[target], chance,
+                gemPlayerStats, skillStats: splitArrowSupported.Stats, spell: false, includeFullLifeIncrease: true, at: 2, targetId: target, melee: false);
+        }
+        Assert.Equal(bowBase * 240 / 100, GemAtDistance(8, 70));
+        Assert.Equal((bowBase + 300) * 270 / 100, GemAtDistance(7, 70));
+        player.FlaskGrounds.SetBlinded(7, true, () => 99);
+        player.FlaskGrounds.SetProfane(7, true, true, 2, () => 100);
+        Assert.Equal((bowBase + 300) * 470 / 100, GemAtDistance(7, 70));
+    }
 }
