@@ -4,6 +4,17 @@ using DamageConversion = GameServer.Core.World.DamageConversion;
 
 public static partial class Game
 {
+    /// <summary>The ignite-derived part of an attacker's physical-to-fire conversion on contact, before
+    /// combining with nearby auras. A subscriber can inspect active contributions by source.</summary>
+    public static readonly GameEvent<Func<Player, SpawnedMonster, double, int, int>> IgnitedEnemyConversion = new();
+
+    static int AdjustIgnitedEnemyConversion(Player player, SpawnedMonster monster, double now, int percent)
+    {
+        foreach (var (owner, run) in IgnitedEnemyConversion.Subscribers(player))
+            GameEventOwners.Guard(owner, nameof(IgnitedEnemyConversion), () => percent = run(player, monster, now, percent));
+        return percent;
+    }
+
     internal const string TricksterActionSpeedCapTemplate = "TricksterNearbyEnemyActionSpeedCap";
     internal const string OccultistNearbyChilledTemplate = "OccultistNearbyEnemiesChilled";
     internal const string ChampionNearbyTauntedTemplate = "ChampionNearbyEnemiesTaunted";
@@ -67,7 +78,10 @@ public static partial class Game
                         passivePhysToFire = ActorScale.Saturate((long)passivePhysToFire + value);
                 }
         ApplyNearbyEnemyPhysicalToFire(stats, at, playerAt, stat, passivePhysToFire);
-        AddAilmentConversions(stats, m.Ignites.ActivePhysicalConversion(now), m.Ailments.ShockPhysicalConversion(now));
+        int ignited = m.Ignites.ActivePhysicalConversion(now);
+        if (m.Ignites.Burning && IgnitedEnemyConversion.Any)
+            ignited = AdjustIgnitedEnemyConversion(player, m, now, ignited);
+        AddAilmentConversions(stats, ignited, m.Ailments.ShockPhysicalConversion(now));
         var conversion = DamageStats.Conversion(stats, Stats, attack: true);
         return conversion.IsEmpty ? null : conversion;
     }
