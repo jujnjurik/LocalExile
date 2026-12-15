@@ -291,6 +291,7 @@ public static partial class Game
                     CriticalMin = group.BleedCritMin * ailments, CriticalMax = group.BleedCritMax * ailments },
                 Poison = group.ExplosionPoison(ailments),
                 AlwaysHits = true, AccuracyProfile = null, ProjectileAttack = false, DirectAttackContact = false,
+                Secondary = true,
                 ExplosiveFuse = null, Spider = null, SpiderArea = null, VsBlinded = null,
                 HitPacket = false, MirageSource = null
             };

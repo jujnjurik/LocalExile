@@ -99,6 +99,29 @@ public static partial class Game
             && ReferenceEquals(taunter.Area, viewer.Area) ? taunter : null;
     }
 
+    // Compare entities, since a player and a minion can share the same numeric id.
+    internal static double TauntedDamageAgainstFactor(Player viewer, uint attackerId, SpawnedMonster source,
+        object? target, double now, double baseFactor = .9)
+    {
+        if (!double.IsFinite(now)) return 1;
+        double Against(int pct) => baseFactor * TauntedNonTargetDamageFactor(ActorScale.Saturate(
+            (long)pct + source.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]));
+
+        if (source.TauntedUntil > now && source.TauntingPlayerId is uint sourcePlayerId
+            && TauntingPlayer(viewer, sourcePlayerId) is { } taunter)
+            return ReferenceEquals(target, taunter) ? 1
+                : Against(PlayerStat(taunter, Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget));
+        if (DecoyTarget(source, now) is { } decoy)
+            return ReferenceEquals(target, decoy.Source) ? 1 : Against(0);
+        if (ActiveCompanionTaunter(viewer, source, now) is { } companion)
+            return ReferenceEquals(target, companion) ? 1
+                : Against(companion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]);
+        if (ActiveMinionTaunter(viewer, attackerId, source, now) is { } minion)
+            return ReferenceEquals(target, minion) ? 1
+                : Against(minion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]);
+        return 1;
+    }
+
     static void ClearPlayerTauntLocked(GameArea area, uint id, SpawnedMonster target, uint source)
     {
         if (target.TauntBuff != 0) area.Buffs.Clear(id, FlaskGrounds.TauntedBuffRow, source);

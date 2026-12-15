@@ -765,7 +765,7 @@ public static partial class Game
         bool targetLowLifeBeforeHit = false, int weaponWitherChance = 0, int extraShockChance = 0, CascadeBurst cascadeBurst = CascadeBurst.None,
         bool meleeAttack = false, bool closeRangeBowKnockback = false, bool playerAilmentOwned = true, DecayContact decay = default,
         bool meleeStrike = false, bool fleeFromHitOrigin = false, bool defaultWeaponAttack = false,
-        bool weaponAllDamageChills = false, string? who = null, DamagePacket? maceChillDamage = null)
+        bool weaponAllDamageChills = false, string? who = null, DamagePacket? maceChillDamage = null, bool? slayerDamage = null)
     {
         bool owned = ownHit ?? playerHit;
         if (owned && !spell && m is { Hostile: true, Dead: false, Life: > 0, Invulnerable: false }
@@ -1302,7 +1302,7 @@ public static partial class Game
         }
         if (TryPoisonOnHitLocked(player, m, mitigated, spell, critical, playerStats, skill, effectivePoison, now, random,
                 poisonSkill, out double poisonDps, out double poisonSeconds, playerAilmentOwned, cursedBeforeHit: preCursed,
-                elementalSkillChance: elementalSkillPoison, ownHit: owned))
+                elementalSkillChance: elementalSkillPoison, ownHit: owned, slayerDamage: slayerDamage))
         {
             if (player.Reservations.Secondary && playerAilmentOwned && sourceEffect >= 0
                 && SkillsFor(player).EffectId(sourceEffect) == "HeraldOfThunder")

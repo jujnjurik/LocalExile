@@ -732,6 +732,17 @@ public static partial class Game
                     bleedMore *= Math.Max(0, 1 + chilledMore / 100d);
                 if (bleedMore != 1) profile = profile with { Bleed = RepeatAilment(profile.Bleed, bleedMore) };
             }
+            (bool Main, bool Off)? handCrits = null;
+            bool twiceCritical = false;
+            bool RollContactCritical()
+            {
+                return ResolveVictimCriticalLocked(state, snap, id, m, hitAt, ProjectileWorldTime(player), hitChance, fullLifeStrike,
+                    out twiceCritical, out handCrits);
+            }
+            bool adjustRange = state.Attack && PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats);
+            bool critical = adjustRange && RollContactCritical();
+            if (critical)
+                contactHit = contactHit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(playerStats), keepPhysicalOrigin: true);
             var baseRoll = damageRoll.RollBeforeCritical(contactHit, AreaRng(player), snap.CriticalDoubleDamage,
                 out var lightningLuck, out var rollRange);
             var rolled = WithConditionalSupportDamageLocked(player, skillStats, !state.Spell, m,
@@ -748,9 +759,8 @@ public static partial class Game
                 rolled = WithExertedAttackDamage(rolled, skillStats, state.CryExerted == true, state.OtherWarcries, state.RallyingDamage,
                     playerStats, ambush: overlay.RetainedAttack?.AmbushExerted ?? state.CriticalRoll.AmbushExerted);
 
+            if (!adjustRange) critical = RollContactCritical();
             double at = ProjectileWorldTime(player);
-            bool critical = ResolveVictimCriticalLocked(state, snap, id, m, hitAt, at, hitChance, fullLifeStrike,
-                out bool twiceCritical, out var handCrits);
             rolled = damageRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, snap.CriticalDoubleDamage, lightningLuck);
             int weaponMultiplier = snap.WeaponLocal is null ? snap.BaseSourceMultiplier
                 : CriticalMultiplierWithWeapon(snap.BaseSourceMultiplier, m, snap.WeaponLocal);
@@ -1067,7 +1077,7 @@ public static partial class Game
                     && IgniteOnHitLocked(player, id, m, profile.Ignite, critical, at,
                         snap.SweepAttackGains,
                         out double igniteDps, playerIgnite: state.OwnerContact, ownIgnite: state.OwnerContact,
-                        playerStats: playerStats, skillStats: skillStats, cursedBeforeHit: preCursed) is { } packets)
+                        playerStats: playerStats, skillStats: skillStats, cursedBeforeHit: preCursed, slayerDamage: true) is { } packets)
                 {
                     (ignited, igniteLog) = (packets, IgnitedLog(id, m, critical, at));
                     if (state.FlameSurgeNewIgnite > 0)
@@ -1081,7 +1091,7 @@ public static partial class Game
                         BleedReflected(playerStats), playerOwned: state.OwnerContact, playerStats: playerStats,
                         skillStats: skillStats, cursedBeforeHit: preCursed, physicalHit: physicalBleedHit,
                         attackHit: true, exerted: snap.TotalExertWarcries > 0, impaleToken: impaleToken,
-                        ignitedBleedChance: ignitedBleedChance) is { } cut)
+                        ignitedBleedChance: ignitedBleedChance, slayerDamage: true) is { } cut)
                     (bled, bleedLog) = (cut, BleedingLog(id, m, critical, at));
                 if (victim == 0 && hex is not null)
                 {

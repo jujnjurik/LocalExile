@@ -875,21 +875,29 @@ public static partial class Game
                         DoubleDamageChance = ActorScale.Saturate((long)damageRoll.DoubleDamageChance + longAttackDouble),
                     };
                 long criticalDoubleDamage = HitRollModifiers.CriticalDoubleDamageOf(playerStats, ownPenetration);
+                bool RollContactCritical()
+                {
+                    int defaultExertedBaseCrit = ActorScale.Saturate((long)ExertedAttackBonusCritPermyriad(defaultTotalWarcries, playerStats, ownPenetration)
+                        + criticalRoll.AmbushBaseCrit);
+                    int defaultCritChance = TargetStateCriticalChance(player, m, CriticalChanceOn(player, targetId,
+                        HandAttackCriticalChance(player, hand, playerStats, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
+                        AttackCriticalChanceVsBlinded(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
+                        AttackCriticalChanceVsGround(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
+                        applyTargetStateFactors: false),
+                        playerStats, ownPenetration, spell: false, includeFullLifeIncrease: true, at: contactAt, targetId: targetId, melee: weapon.Melee);
+                    return CanCritTarget(m, playerStats, contactAt)
+                        && RollCriticalStrike(player, WeaponCriticalChanceOverride(defaultCritChance, weapon.LocalSources),
+                            ownPenetration, skillRoll: criticalRoll)
+                        && GameServer.Core.World.EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                }
+                bool adjustRange = PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats);
+                critical = adjustRange && RollContactCritical();
+                if (critical)
+                    hit = hit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(playerStats), keepPhysicalOrigin: true);
                 var ownRolled = GameEvents.WithOutgoingDamage(player, playerStats, m,
                     damageRoll.RollBeforeCritical(hit, AreaRng(player), criticalDoubleDamage, out var lightningLuck));
                 var hallowingFlame = AddHallowingFlameDamageLocked(player, m, ref ownRolled, contactAt);
-                int defaultExertedBaseCrit = ActorScale.Saturate((long)ExertedAttackBonusCritPermyriad(defaultTotalWarcries, playerStats, ownPenetration)
-                    + criticalRoll.AmbushBaseCrit);
-                int defaultCritChance = TargetStateCriticalChance(player, m, CriticalChanceOn(player, targetId,
-                    HandAttackCriticalChance(player, hand, playerStats, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
-                    AttackCriticalChanceVsBlinded(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
-                    AttackCriticalChanceVsGround(player, playerStats, release: false, hand, defaultExertedBaseCrit, extraIncreasedCrit: distiller.CriticalChancePct),
-                    applyTargetStateFactors: false),
-                    playerStats, ownPenetration, spell: false, includeFullLifeIncrease: true, at: contactAt, targetId: targetId, melee: weapon.Melee);
-                critical = CanCritTarget(m, playerStats, contactAt)
-                    && RollCriticalStrike(player, WeaponCriticalChanceOverride(defaultCritChance, weapon.LocalSources),
-                        ownPenetration, skillRoll: criticalRoll)
-                    && GameServer.Core.World.EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom);
+                if (!adjustRange) critical = RollContactCritical();
                 ownRolled = damageRoll.CompleteCriticalMultiplier(ownRolled, AreaRng(player), critical, criticalDoubleDamage, lightningLuck);
                 ownRolled = HitRollModifiers.ApplyStrikeDamage(ownRolled, critical, playerStats);
                 double partyScale = m.Hostile ? PartyOutgoingDamageFactor(player) : 1;

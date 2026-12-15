@@ -203,11 +203,17 @@ public static partial class Game
                     }
                     var added = PoachersAddedPhysical(enemy, now);
                     var basis = added.IsZero ? raw : WithAdded(added);
-                    var rolled = (added.IsZero ? hit : Resolve(basis)).Roll(random, rolls.DamageExtraRolls);
+                    bool RollContactCritical() => CanCritTarget(enemy, playerStats, now)
+                        && RollCriticalStrike(player, critChance, own, attack: true, skillRoll: critRoll, playerStats: playerStats);
+                    bool adjustRange = PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats);
+                    bool critical = adjustRange && RollContactCritical();
+                    var packetToRoll = added.IsZero ? hit : Resolve(basis);
+                    if (critical)
+                        packetToRoll = packetToRoll.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(playerStats), keepPhysicalOrigin: true);
+                    var rolled = packetToRoll.Roll(random, rolls.DamageExtraRolls);
                     rolled = WithConditionalSupportDamageLocked(player, own, attack: true, enemy, rolled, now);
                     rolled = rolls.Against(enemy, now).ApplyDamageMultiplier(rolled, random);
-                    bool critical = CanCritTarget(enemy, playerStats, now)
-                        && RollCriticalStrike(player, critChance, own, attack: true, skillRoll: critRoll, playerStats: playerStats);
+                    if (!adjustRange) critical = RollContactCritical();
                     rolled = HitRollModifiers.ApplyStrikeDamage(rolled, critical, playerStats);
                     bool invert = rolls.InvertsResistance(random, own.GetValueOrDefault(
                         Stat.TreatEnemyResistancesAsNegatedOnElementalDamageHitPctChance));

@@ -115,14 +115,7 @@ public static partial class Game
     static readonly RuleTable<SpawnedMonster, GolemState.Golem> MinionTauntSources = new();
 
     static double TauntedHitAgainstMinion(Player player, uint attacker, SpawnedMonster source, GolemState.Golem target, double now)
-    {
-        if (source.TauntedUntil > now || DecoyTarget(source, now) is not null
-            || ActiveCompanionTaunter(player, source, now) is not null)
-            return .9 * TauntedEnemyNonTauntTargetFactorForMinion(player, attacker, source, target, now);
-        var taunter = ActiveMinionTaunter(player, attacker, source, now);
-        return taunter is not null && !ReferenceEquals(target, taunter)
-            ? .9 * TauntedEnemyNonTauntTargetFactorForMinion(player, attacker, source, target, now) : 1;
-    }
+        => TauntedDamageAgainstFactor(player, attacker, source, target, now);
 
     static GolemState.Golem? ActiveMinionTaunter(Player player, uint id, SpawnedMonster monster, double now) =>
         MinionTauntSources.TryGetValue(monster, out var taunter)

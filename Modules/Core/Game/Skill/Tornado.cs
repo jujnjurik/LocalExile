@@ -230,11 +230,7 @@ public static partial class Game
                 return ProjectileHitResult.Miss;
 
             var stats = CharacterPlayerStats(Player);
-            var rng = contact.Projectile.RandomSource;
-            var packet = new SkillDamageContext(shot.Spell ? SkillHitKind.Spell : SkillHitKind.Attack, stats)
-                .Hit(shot.Hit).Scale(contact.Multiplier).Roll(rng);
-            bool critical = RollCriticalStrikeCore(Player, shot.CriticalChance, out bool twiceCritical, shot.SkillStats,
-                !shot.Spell, shot.Spell, shot.CriticalRoll, stats, forced: false, random: null, shot.FinalSpellRepeat);
+            var packet = RollOrbContact(contact, shot, shot.Hit, stats, out bool critical, out bool twiceCritical);
             packet = HitRollModifiers.ApplyStrikeDamage(packet, critical, stats);
             if (critical)
                 packet = packet.Scale(BifurcatedCriticalMultiplier(Math.Max(100, shot.CriticalMultiplier), twiceCritical) / 100d);

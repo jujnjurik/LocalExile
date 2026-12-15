@@ -259,10 +259,7 @@ public static partial class Game
             var stats = shot.ActualCaster ?? CharacterPlayerStats(Player);
             var rng = contact.Projectile.RandomSource;
             var packet = contact.IsArea ? shot.AreaHit ?? shot.Hit : shot.Hit;
-            var hit = new SkillDamageContext(shot.Spell ? SkillHitKind.Spell : SkillHitKind.Attack, stats)
-                .Hit(packet).Scale(contact.Multiplier).Roll(rng);
-            bool critical = RollCriticalStrikeCore(Player, shot.CriticalChance, out _, shot.SkillStats,
-                !shot.Spell, shot.Spell, shot.CriticalRoll, stats, forced: false, random: null, shot.FinalSpellRepeat);
+            var hit = RollOrbContact(contact, shot, packet, stats, out bool critical, out _);
             ApplyHydroHit(sphere, hit, critical, stats, shot.SkillStats, contact.At, rng);
             return ProjectileHitResult.Hit;
         }
@@ -279,9 +276,15 @@ public static partial class Game
             var caster = CharacterPlayerStats(Player);
             var random = AreaRng(Player);
             var packet = new SkillDamageContext(spell ? SkillHitKind.Spell : SkillHitKind.Attack, caster)
-                .Hit(SupportedHitFrom(inputs, suppress: false)).Roll(random);
-            bool crit = RollCriticalStrike(Player, SupportedCriticalChanceFor(Player, skill, release: false), supported.Stats,
+                .Hit(SupportedHitFrom(inputs, suppress: false));
+            bool RollContactCritical() => RollCriticalStrike(Player, SupportedCriticalChanceFor(Player, skill, release: false), supported.Stats,
                 attack: !spell, skillRoll: criticalRoll, playerStats: caster);
+            bool adjustRange = inputs.Attack && !inputs.Secondary && PlayerHitDamage.HasCriticalPhysicalAttackRange(caster);
+            bool crit = adjustRange && RollContactCritical();
+            if (crit)
+                packet = packet.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(caster), keepPhysicalOrigin: true);
+            packet = packet.Roll(random);
+            if (!adjustRange) crit = RollContactCritical();
             ApplyHydroHit(sphere, packet, crit, caster, supported.Stats, at, random);
         }
 

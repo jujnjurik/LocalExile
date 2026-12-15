@@ -49,11 +49,15 @@ public static class DamageStats
         return !Quantities.HasOverrides ? code : Quantities.OfDouble("quill_rain_damage_more", code, QuillRainInputs, [morePct]);
     }
 
+    public static double KilledRecentlyMore(Func<uint, int> get) =>
+        get(Stat.HaveKilledRecently) != 0 && get(Stat.DamagePlusPctIfEnemyKilledRecentlyFinal) is var killedMore and not 0
+            ? Math.Max(0, 1 + killedMore / 100d) : 1;
+
     public static double SkillDotMore(DamageType type, Func<uint, int> get) =>
         SkillDotMore(type, get, spell: false, includeCharges: true);
 
     public static double SkillDotMore(DamageType type, Func<uint, int> get, bool spell, bool includeCharges) =>
-        EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * QuillRainMore(get)
+        EssenceSkillDotMore(type, get) * HeraldOfTheHiveMore(get) * QuillRainMore(get) * KilledRecentlyMore(get)
         * (includeCharges ? ChargeEffects.DamageMore(get, spell: spell) : 1d)
         * (get(Stat.DeliriumAuraDamageOverTimePlusPctFinal) is int deliriumDot and not 0 ? Math.Max(0d, 1 + deliriumDot / 100d) : 1d)
         * (get(Stat.TricksterDamageOverTimePlusPctFinal) is int tricksterDot and not 0 ? Math.Max(0d, 1 + tricksterDot / 100d) : 1d);

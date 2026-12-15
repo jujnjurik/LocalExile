@@ -10,6 +10,7 @@ public sealed record OrdinaryRangedShot(DamagePacket Hit, int Accuracy, int Crit
     public ImpaleStats.Settings? ImpaleSettings { get; init; }
     public AttackAccuracyProfile? AccuracyProfile { get; init; }
     public SkillCriticalRoll? CriticalRoll { get; init; }
+    public DamageRange CriticalPhysicalFactors { get; init; } = new(1, 1);
     public LeechSources Leech { get; init; } = new(DamagePacket.Empty, DamagePacket.Empty, DamagePacket.Empty);
     public static OrdinaryRangedShot Capture(SkillCatalog.Unarmed weapon, IReadOnlyDictionary<uint, int> character,
         IEnumerable<(uint, int)> skillConversion, StatCatalog catalog, int accuracy, int criticalChance,
@@ -36,6 +37,8 @@ public sealed record OrdinaryRangedShot(DamagePacket Hit, int Accuracy, int Crit
         var impale = capturedImpale ?? Game.WeaponImpaleSettings(character, catalog, attack: true, own, weapon);
         return new(hit, accuracy, criticalChance, Game.CriticalHitMultiplier(criticalMultiplier, character, own), impale.Chance)
         { ImpaleSettings = impale,
+            CriticalPhysicalFactors = PlayerHitDamage.HasCriticalPhysicalAttackRange(Get)
+                ? PlayerHitDamage.CriticalPhysicalAttackFactors(Get) : new(1, 1),
             Leech = LeechSources.From(name => (int)Math.Clamp((long)Get(name) + Own(name), int.MinValue, int.MaxValue),
                 attack: true, name => weapon.LocalSources?.GetValueOrDefault(name) ?? 0),
             AccuracyProfile = new AttackAccuracyProfile(accuracy,
@@ -58,11 +61,26 @@ public sealed record OrdinaryRangedShot(DamagePacket Hit, int Accuracy, int Crit
         double now = 0, Func<double, int>? reflect = null, int avoidImpale = 0,
         int hitChance = 100, Random? accuracyRandom = null, Action<int>? directHit = null)
     {
-        var rolled = Hit.Roll(random);
-        int chance = cannotCrit ? 0 : CriticalChance;
-        bool critical = (CriticalRoll?.Check(chance, criticalRandom ?? random)
-            ?? CriticalStrikePolicy.Roll(chance, criticalRandom ?? random, extraCriticalRolls))
-            && EvasionEntropy.ConfirmsCritical(hitChance, accuracyRandom ?? random);
+        bool RollCrit()
+        {
+            int chance = cannotCrit ? 0 : CriticalChance;
+            return (CriticalRoll?.Check(chance, criticalRandom ?? random)
+                ?? CriticalStrikePolicy.Roll(chance, criticalRandom ?? random, extraCriticalRolls))
+                && EvasionEntropy.ConfirmsCritical(hitChance, accuracyRandom ?? random);
+        }
+        DamagePacket rolled;
+        bool critical;
+        if (CriticalPhysicalFactors != default && CriticalPhysicalFactors != new DamageRange(1, 1))
+        {
+            critical = RollCrit();
+            var packet = critical ? Hit.ScalePhysicalOrigin(CriticalPhysicalFactors, keepPhysicalOrigin: true) : Hit;
+            rolled = packet.Roll(random);
+        }
+        else
+        {
+            rolled = Hit.Roll(random);
+            critical = RollCrit();
+        }
         int damage = mitigate?.Invoke(rolled, critical) ?? (int)Math.Round(rolled.MinTotal);
         if (critical) damage = DamageModel.CriticalDamage(damage, criticalMultiplier ?? CriticalMultiplier);
         directHit?.Invoke(damage);

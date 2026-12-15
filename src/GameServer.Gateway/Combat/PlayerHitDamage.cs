@@ -12,6 +12,22 @@ public static class PlayerHitDamage
     // Each damage type's increased stat ({type}_damage_+%), by DamageType.
     static readonly uint[] TypedIncreased = [.. Enum.GetValues<DamageType>().Select(t => Stat.Of($"{t.ToString().ToLowerInvariant()}_damage_+%"))];
 
+    public static bool HasCriticalPhysicalAttackRange(Func<uint, int> get) =>
+        get(Stat.BerserkerMaximumPhysicalAttackDamageOnCritPlusPctFinal) != 0
+        || get(Stat.BerserkerMinimumPhysicalAttackDamageOnCritPlusPctFinal) != 0;
+
+    public static bool HasCriticalPhysicalAttackRange(IReadOnlyDictionary<uint, int>? stats) =>
+        stats is not null && (stats.GetValueOrDefault(Stat.BerserkerMaximumPhysicalAttackDamageOnCritPlusPctFinal) != 0
+            || stats.GetValueOrDefault(Stat.BerserkerMinimumPhysicalAttackDamageOnCritPlusPctFinal) != 0);
+
+    public static DamageRange CriticalPhysicalAttackFactors(IReadOnlyDictionary<uint, int> stats) =>
+        new(Math.Max(0, 100d + stats.GetValueOrDefault(Stat.BerserkerMinimumPhysicalAttackDamageOnCritPlusPctFinal)) / 100d,
+            Math.Max(0, 100d + stats.GetValueOrDefault(Stat.BerserkerMaximumPhysicalAttackDamageOnCritPlusPctFinal)) / 100d);
+
+    public static DamageRange CriticalPhysicalAttackFactors(Func<uint, int> get) =>
+        new(Math.Max(0, 100d + get(Stat.BerserkerMinimumPhysicalAttackDamageOnCritPlusPctFinal)) / 100d,
+            Math.Max(0, 100d + get(Stat.BerserkerMaximumPhysicalAttackDamageOnCritPlusPctFinal)) / 100d);
+
     /// <summary>The modified hit. With a chance to gain non-chaos damage as extra chaos, or a gain once a projectile has
     /// chained, the packet also carries the chaos a 100% gain adds through this same pipeline
     /// (<see cref="DamagePacket.PendingChaosGain"/>), so the gained chaos takes chaos modifiers and those of its source
@@ -30,6 +46,7 @@ public static class PlayerHitDamage
         bool secondary = false, bool wieldingWand = false, bool retaliation = false, long additionalIncreased = 0, bool wieldingBow = false,
         HitIncreases additional = default, bool trackPhysicalOrigin = false, Func<DamageTypeHistory, double>? typedMore = null)
     {
+        trackPhysicalOrigin |= !spell && !secondary && HasCriticalPhysicalAttackRange(get);
         var modifiers = supportModifiers?.ToArray() ?? [];
         var hit = ResolveOnce(raw, get, conversion, spell, melee, area, projectile, modifiers, skillTypes, secondary,
             wieldingWand, retaliation, additionalIncreased, wieldingBow, additional, trackPhysicalOrigin, typedMore);

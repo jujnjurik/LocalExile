@@ -186,7 +186,7 @@ public static partial class Game
         MonsterIgnites.Settings settings, bool critical, double now, bool reflect, bool playerOwned,
         IReadOnlyDictionary<uint, int>? playerStats = null, IReadOnlyDictionary<uint, int>? skillStats = null,
         bool? cursedBeforeHit = null, bool physicalHit = true, bool attackHit = false, bool exerted = false,
-        bool? ownHit = null, ulong impaleToken = 0, int ignitedBleedChance = 0)
+        bool? ownHit = null, ulong impaleToken = 0, int ignitedBleedChance = 0, bool? slayerDamage = null)
     {
         if (target.Invulnerable || LabyrinthTrials.BleedingBuffRow is not ushort row) return null;
         // Elemental Overload: the ailment is not from a critical strike, so it rolls the hit's chance and aggravate.
@@ -202,6 +202,11 @@ public static partial class Game
         if (!physicalHit || settings.Seconds <= 0 || settings.OnlyFromCrit && !critical
             || (critical ? settings.CriticalMax : settings.Max) <= 0) return null;
         long extraChance = 0;
+        if (slayerDamage ?? playerOwned)
+        {
+            double slayerMore = Slayer.OutgoingDamageMore(player, playerStats, target);
+            if (slayerMore != 1) settings = settings.ScaleDamage(slayerMore);
+        }
         if (playerOwned && (cursedBeforeHit ?? (target.HasCurses && target.Curses.HasActive(now))))
         {
             var stats = playerStats ?? StatSourceValues(player);

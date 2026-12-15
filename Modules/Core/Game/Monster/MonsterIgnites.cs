@@ -95,7 +95,7 @@ public static partial class Game
         if (m.Dead || m.Life == 0) return null;
         double freshRecovery = LifeOnFreshIgnite(player, m, now);
         var adjustment = IgniteApplication.Any ? AdjustIgnite(player, m, IgniteOrigin.Direct) : new IgniteAdjustment(1, 0);
-        if (!m.Ignites.Add(now, ignite.DamagePerSecond * adjustment.DamageFactor, ignite.RemainingSeconds,
+        if (!m.Ignites.Add(now, ignite.DamagePerSecond * adjustment.DamageFactor * Slayer.OutgoingDamageMore(player, null, m), ignite.RemainingSeconds,
                 aggravated: false, spread: 0, damageTakenPct: UtilityFlaskStat(player, UtilityFlasks.IgnitedDuringEffectTakenStat),
                 malediction: UtilityFlaskStat(player, UtilityFlasks.IgnitedDuringEffectMaledictionStat) != 0
                     || PlayerStat(player, Stat.IgnitedEnemiesHaveMalediction) != 0)) return null;
@@ -334,7 +334,7 @@ public static partial class Game
         MonsterIgnites.Settings settings, bool critical, double now, AttackAilmentGains attackGains,
         out double igniteDps, bool playerIgnite = true, bool ownIgnite = true,
         IReadOnlyDictionary<uint, int>? playerStats = null, IReadOnlyDictionary<uint, int>? skillStats = null,
-        bool? cursedBeforeHit = null)
+        bool? cursedBeforeHit = null, bool? slayerDamage = null)
     {
         igniteDps = 0;
         if (target.Invulnerable) return null;
@@ -362,7 +362,9 @@ public static partial class Game
         var adjustment = playerIgnite && IgniteApplication.Any
             ? AdjustIgnite(player, target, ownIgnite ? IgniteOrigin.OwnHit : IgniteOrigin.ProxyHit)
             : new IgniteAdjustment(1, 0);
-        if (adjustment.DamageFactor != 1) settings = settings.ScaleDamage(adjustment.DamageFactor);
+        double damageFactor = adjustment.DamageFactor;
+        if (slayerDamage ?? playerIgnite) damageFactor *= Slayer.OutgoingDamageMore(player, playerStats, target);
+        if (damageFactor != 1) settings = settings.ScaleDamage(damageFactor);
         if (!target.Ignites.TryApply(settings, critical, now,
                 ActorScale.Saturate((long)e[Stat.AvoidIgnitePct] + e[Stat.BaseAvoidIgnitePct] + e[Stat.AvoidAllElementalStatusPct]),
                 e[Stat.ImmuneToIgnite] != 0 || e[Stat.CannotBeIgnited] != 0, player.IgniteRandom,
@@ -461,11 +463,11 @@ public static partial class Game
         MonsterIgnites.Settings settings, bool critical, double now, AttackAilmentGains attackGains,
         bool playerIgnite, bool ownIgnite,
         IReadOnlyDictionary<uint, int>? playerStats = null, IReadOnlyDictionary<uint, int>? skillStats = null,
-        bool? cursedBeforeHit = null)
+        bool? cursedBeforeHit = null, bool? slayerDamage = null)
     {
         // The log is built only for a hit that ignited: formatting it for every hit of an explosion was its own cost.
         if (IgniteOnHitLocked(session.Player, id, target, settings, critical, now, attackGains, out _,
-            playerIgnite, ownIgnite, playerStats, skillStats, cursedBeforeHit) is { Count: > 0 } packets)
+            playerIgnite, ownIgnite, playerStats, skillStats, cursedBeforeHit, slayerDamage) is { Count: > 0 } packets)
             QueueDotBuff(session, packets, IgnitedLog(id, target, critical, now));
     }
 

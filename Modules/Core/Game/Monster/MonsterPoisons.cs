@@ -137,7 +137,7 @@ public static partial class Game
     static bool TryPoisonOnHitLocked(Player player, SpawnedMonster target, DamagePacket mitigated,
         bool spell, bool critical, IReadOnlyDictionary<uint, int> playerStats, IReadOnlyDictionary<uint, int>? skill,
         MonsterPoisons.Settings settings, double now, Random random, SkillPoisonStats poisonSkill,
-        out double perSecond, out double seconds, bool playerOwned, bool? cursedBeforeHit, int elementalSkillChance, bool ownHit)
+        out double perSecond, out double seconds, bool playerOwned, bool? cursedBeforeHit, int elementalSkillChance, bool ownHit, bool? slayerDamage = null)
     {
         perSecond = seconds = 0;
         if (settings.NeverFromCrit) critical = false;
@@ -191,6 +191,7 @@ public static partial class Game
             ? vines : new(settings.Min, settings.Max, settings.CriticalMin, settings.CriticalMax);
         var (min, max) = critical ? (ranges.CriticalMin, ranges.CriticalMax) : (ranges.Min, ranges.Max);
         perSecond = min + (Math.Max(min, max) - min) * random.NextDouble();
+        if (slayerDamage ?? playerOwned) perSecond *= Slayer.OutgoingDamageMore(player, playerStats, target);
         seconds = duration * MonsterPoisons.SelfDuration(name => target.Mods.Effects[name]);
         // Master Toxicist: "Poisons you inflict during any Flask Effect have N% chance to deal 100% more Damage", rolled for
         // each poison applied.

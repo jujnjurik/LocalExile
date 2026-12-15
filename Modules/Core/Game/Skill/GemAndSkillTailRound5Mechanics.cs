@@ -148,71 +148,12 @@ public static partial class Game
 
     /// <summary>Extra damage factor when a taunted monster hits a player who is not its taunter.</summary>
     public static double TauntedEnemyNonTauntTargetFactor(Player targetPlayer, SpawnedMonster attacker, double now)
-    {
-        if (!double.IsFinite(now)) return 1.0;
-        int monsterStat = attacker.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget];
-        if (attacker.TauntedUntil > now && attacker.TauntingPlayerId is uint sourceId && sourceId != targetPlayer.Id
-            && TauntingPlayer(targetPlayer, sourceId) is { } taunter)
-        {
-            int pct = ActorScale.Saturate((long)PlayerStat(taunter, Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget)
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        if (ActiveCompanionTaunter(targetPlayer, attacker, now) is { } companion)
-        {
-            int pct = ActorScale.Saturate((long)companion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        if (ActiveMinionTaunter(targetPlayer, attacker.ObjectId, attacker, now) is { } minion)
-        {
-            int pct = ActorScale.Saturate((long)minion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        if (DecoyTarget(attacker, now) is not null)
-        {
-            int pct = ActorScale.Saturate((long)PlayerStat(targetPlayer, Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget)
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        return 1.0;
-    }
+        => TauntedDamageAgainstFactor(targetPlayer, attacker.ObjectId, attacker, targetPlayer, now, baseFactor: 1);
 
     /// <summary>Extra damage factor when a taunted monster hits a minion that is not its taunter.</summary>
     public static double TauntedEnemyNonTauntTargetFactorForMinion(Player owner, uint attackerId, SpawnedMonster attacker,
         GolemState.Golem targetMinion, double now)
-    {
-        if (!double.IsFinite(now)) return 1.0;
-        int monsterStat = attacker.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget];
-        if (attacker.TauntedUntil > now && attacker.TauntingPlayerId is uint sourceId
-            && TauntingPlayer(owner, sourceId) is { } taunter)
-        {
-            int pct = ActorScale.Saturate((long)PlayerStat(taunter, Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget)
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        if (ActiveCompanionTaunter(owner, attacker, now) is { } companion)
-        {
-            int pct = ActorScale.Saturate((long)companion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        if (DecoyTarget(attacker, now) is not null)
-        {
-            int pct = ActorScale.Saturate((long)PlayerStat(owner, Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget)
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        var minionTaunter = ActiveMinionTaunter(owner, attackerId, attacker, now);
-        if (minionTaunter is not null && !ReferenceEquals(minionTaunter, targetMinion))
-        {
-            int pct = ActorScale.Saturate((long)minionTaunter.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]
-                + monsterStat);
-            return TauntedNonTargetDamageFactor(pct);
-        }
-        return 1.0;
-    }
+        => TauntedDamageAgainstFactor(owner, attackerId, attacker, targetMinion, now, baseFactor: 1);
 
     /// <summary>More Damage over Time multiplier from <c>trickster_damage_over_time_+%_final</c> (Pandemic).</summary>
     public static double TricksterDamageOverTimeMore(IReadOnlyDictionary<uint, int> stats) =>
