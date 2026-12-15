@@ -39,7 +39,7 @@ public static partial class Game
         if (now >= genius.Ends) return sources;
         StatsChangeIn(genius.Ends - now);
         foreach (var (stat, value) in AlchemistsGeniusStats)
-            sources[stat] = ActorScale.Saturate((long)sources.GetValueOrDefault(stat) + value);
+            sources[stat] = ActorScale.Saturate((long)sources.GetValueOrDefault(stat) + BuffEffectOnSelf.Scale(value, key => sources.GetValueOrDefault(key)));
         return sources;
     }
 
