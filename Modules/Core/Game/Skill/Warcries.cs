@@ -149,9 +149,10 @@ public static partial class Game
                     long competing = grant.Row == RallyingCryBuffRow ? other.Strength : other.Values[k].Value;
                     strongest = competing < strength || competing == strength && i < j;
                 }
+                // The recipient's "Effect of Buffs on you" scales the numbers of the buff, not its flags.
                 if (strongest && value != 0)
                     stats[key] = ActorScale.Add(key, stats.GetValueOrDefault(key),
-                        ScaleReceivedBuff(value, receivedEffect));
+                        key is Stat.NoInherentRageLoss or Stat.AffectedByAWarcry ? value : ScaleReceivedBuff(value, receivedEffect));
             }
         }
     }
