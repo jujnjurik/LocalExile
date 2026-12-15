@@ -408,8 +408,8 @@ public static partial class Game
         int beforeOnslaughtBonus = sources.GetValueOrDefault(Stat.AttackCastAndMovementSpeedPlusPctDuringOnslaught);
         // Fortification last of its group: a stat a PlayerStatSources subscriber adds to base_max_fortification counts in the
         // session maximum like an item's does, so the maximum the sources step shows is the one hits are checked against.
-        sources = WithLinks(player, WithFortification(player, GameEvents.WithPlayerStatSources(player, WithQuestStats(player,
-            WithWardBreak(player, WithCharges(player, WithSupportGemBuffs(player, sources)), equipment, inactive)))));
+        sources = WithLinks(player, WithFortification(player, WithSelfBuffEffect(player, GameEvents.WithPlayerStatSources(player,
+            WithQuestStats(player, WithWardBreak(player, WithCharges(player, WithSupportGemBuffs(player, sources)), equipment, inactive))))));
         if (sources.GetValueOrDefault(Stat.AttackCastAndMovementSpeedPlusPctDuringOnslaught) - beforeOnslaughtBonus is int addedOnslaughtBonus and not 0
             && player.StatSourcesCache?.Key.Flags?.GetValueOrDefault("_while_have_onslaught") == true)
         {
