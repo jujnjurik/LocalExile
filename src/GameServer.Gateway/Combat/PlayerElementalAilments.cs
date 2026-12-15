@@ -305,15 +305,15 @@ public sealed class PlayerElementalAilments
     }
 
     /// <summary>Personal action-speed minimum factor from <c>NotAffectedByActionSpeedModifiers</c>,
-    /// <c>ActionSpeedCannotBeReducedBelowBase</c>, and <c>action_speed_is_at_least_90%</c> (16787: stock 1 means 90%,
-    /// higher values are integer percentages such as 112).</summary>
+    /// <c>ActionSpeedCannotBeReducedBelowBase</c>, boolean <c>action_speed_is_at_least_90%</c> (16787: any non-zero
+    /// sum stays 90%), and <see cref="PassiveBuffAuras.ActionSpeedMinimumPct"/> (integer percentage override such as 112).</summary>
     public static double ActionSpeedMinimumFactor(Func<uint, int> get)
     {
         if (get(Stat.NotAffectedByActionSpeedModifiers) != 0) return 1;
         double floor = get(Stat.ActionSpeedCannotBeReducedBelowBase) != 0 ? 1 : 0;
-        int atLeast = get(Stat.ActionSpeedIsAtLeast90Pct);
-        if (atLeast != 0)
-            floor = Math.Max(floor, atLeast == 1 ? 0.9 : Math.Max(0, atLeast / 100.0));
+        if (get(Stat.ActionSpeedIsAtLeast90Pct) != 0) floor = Math.Max(floor, 0.9);
+        int minimumPct = get(PassiveBuffAuras.ActionSpeedMinimumPct);
+        if (minimumPct > 0) floor = Math.Max(floor, minimumPct / 100.0);
         return floor;
     }
 

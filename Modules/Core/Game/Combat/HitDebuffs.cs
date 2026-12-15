@@ -426,7 +426,8 @@ public static partial class Game
             : ActorScale.Saturate((long)get(Stat.MaimOnHitPct)
                 + (spell ? 0 : (long)get(Stat.LocalMaimOnHitPct) + (minionAttack ? get(Stat.MinionMaimOnHitPct) : 0)
                     + (critical ? get(Stat.MaimOnCritPctWithAttacks) : 0)
-                    + (m.Poisons.Stacks(now) > 0 ? get(Stat.MaimOnHitPctVsPoisonedEnemies) : 0)));
+                    + (m.Poisons.Stacks(now) > 0 ? get(Stat.MaimOnHitPctVsPoisonedEnemies) : 0)
+                    + (AilmentOn(m, AilmentType.Bleed, now) ? get(Stat.MaimBleedingEnemiesOnHitPct) : 0)));
         TryApplyMaimLocked(m, maim, Math.Max(0, get(Stat.SupportMaimedEnemiesPhysicalDamageTakenPlusPct)),
             now, random, get(Stat.EnemiesYouMaimHaveDamageTakenOverTimePlusPct), get: get);
         int spellHinder = spell ? ActorScale.Saturate((long)get(Stat.SpellsChanceToHinderOnHitPct)

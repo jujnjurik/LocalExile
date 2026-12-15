@@ -27,7 +27,7 @@ public static partial class Game
         internal void StartSiphoningTrap(PlacedSkills.Placed placed, double more)
         {
             if (!Active || placed.EffectDurationSeconds <= 0) return;
-            var caster = placed.Offense?.Caster ?? CharacterPlayerStats(Player);
+            var caster = WithLiveTrapMineDamage(Player, placed.Offense?.Caster, CharacterPlayerStats(Player), ProjectileWorldTime(Player));
             var own = placed.Own;
             var stats = SkillAreaStats(Player, own, placed.Effect, caster);
             int Get(uint key) => stats.GetValueOrDefault(key);

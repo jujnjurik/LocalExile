@@ -147,7 +147,11 @@ public static partial class Game
         internal void PlaceVortexGround((int X, int Y) at, int effect, IReadOnlyDictionary<uint, int> own,
             double damageMore, PlacedSkills.Placed? placed = null, IReadOnlyDictionary<uint, int>? casterOverride = null)
         {
-            var caster = casterOverride ?? (placed is not null ? TotemCasterStats(CharacterPlayerStats(Player)) : CharacterPlayerStats(Player));
+            var caster = casterOverride ?? (placed is not null
+                ? WithLiveTrapMineDamage(Player, placed.Offense?.Caster, CharacterPlayerStats(Player), ProjectileWorldTime(Player))
+                : CharacterPlayerStats(Player));
+            if (placed is not null && casterOverride is null && placed.Offense?.Caster is null)
+                caster = TotemCasterStats(caster);
             var area = SkillAreaStats(Player, own, effect, caster);
             int Own(uint key) => own.GetValueOrDefault(key);
             int Get(uint key) => area.GetValueOrDefault(key);

@@ -443,8 +443,11 @@ public static partial class Game
                 Effect(marker.At.X, marker.At.Y, art, ProjectileRuntime.Time(StormCallImpactArtSeconds), radius);
             use.Placement.Apply(Player, marker.At, radius, ProjectileWorldTime(Player));
             if (SkillsFor(Player).EffectId(device.Effect) == "StormCallAltX")
-                PlaceStormCallBlood(marker.At, radius, device.Own,
-                    device.Offense?.Caster ?? TotemCasterStats(CharacterPlayerStats(Player)), use.Placement.DamageMore, device.Mine);
+            {
+                var liveCaster = WithLiveTrapMineDamage(Player, device.Offense?.Caster, CharacterPlayerStats(Player), ProjectileWorldTime(Player));
+                if (device.Offense?.Caster is null) liveCaster = TotemCasterStats(liveCaster);
+                PlaceStormCallBlood(marker.At, radius, device.Own, liveCaster, use.Placement.DamageMore, device.Mine);
+            }
         }
 
         internal void PlaceStormCallBlood((int X, int Y) at, int radius, IReadOnlyDictionary<uint, int> own,

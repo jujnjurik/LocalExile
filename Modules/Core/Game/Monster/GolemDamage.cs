@@ -271,7 +271,8 @@ public static partial class Game
                 * TauntedHitAgainstMinion(player, attacker, source, g, now)
                 * LabBootEnchantMechanics.TauntedEnemyAreaDamageFactor(player, source, attack, now, currentPlayer)
                 * SigilEnemyDamageFactor(player, source, now)
-                * PlaguebringerEnemyDamageFactorLocked(player, source, now));
+                * PlaguebringerEnemyDamageFactorLocked(player, source, now)
+                * BleedWeakenedDamageFactor(player, source, now));
         if (!reflectedPhysical)
         {
             int fire = source.Ignites.ActivePhysicalConversion(now);

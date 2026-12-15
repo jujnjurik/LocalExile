@@ -28,7 +28,7 @@ public static class OwnedCountItemStats
         foreach (var key in Rules.Select(r => r.Count)) measured[key] = 0;
         if (player.Closed || player.LeavingArea || player.PlayerLife == 0) return;
         measured[Totems] = player.Totems.Living(totemNow).Count();
-        measured[TrapsAndMines] = player.Placed.All.Count;
+        measured[TrapsAndMines] = player.Placed.ActiveTrapMineCount(minionNow);
         foreach (var minion in player.Minions.All)
         {
             if (minion.Monster.Dead || minion.Monster.Life == 0 || minionNow >= minion.Until
