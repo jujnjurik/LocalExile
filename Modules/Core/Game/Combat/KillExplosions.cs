@@ -319,6 +319,13 @@ public static partial class Game
     /// <summary>Hinekora, Death's Fury's damage as a percentage of the exploding enemy's maximum life (stat_descriptions).</summary>
     public const int HinekoraFirePercent = 250;
 
+    /// <summary>Optional server-only override of the fire share of the killed enemy's maximum Life that
+    /// <see cref="Stat.ExplodeEnemiesFor500PctLifeAsFireOnKillPctChance"/> explodes for (stock <see cref="HinekoraFirePercent"/>). 0 keeps stock.</summary>
+    public static readonly uint HinekoraExplosionLifePctOverrideStat = Stat.Of("explode_on_kill_fire_life_pct_override");
+
+    internal static long HinekoraLifePercent(Func<uint, int> get) =>
+        get(HinekoraExplosionLifePctOverrideStat) is > 0 and var percent ? percent : HinekoraFirePercent;
+
     /// <summary>"Enemies you Kill Explode, dealing X% of their Life as Physical Damage" (the Crusader body-armour
     /// prefix and the synthesis implicit). Every hostile living monster within the radius of the corpse takes X% of the
     /// dead monster's maximum life as physical damage, mitigated by its own resistances. The stat text and the wiki's
@@ -426,7 +433,7 @@ public static partial class Game
         DamageType? annihilationElement = null;
         bool bleeding = false;
         // The stat's id says 500%, but the 3.29 client describes it as "dealing 250% of their maximum Life as Fire Damage".
-        long totalFirePercent = hinekoraProc ? HinekoraFirePercent : 0L;
+        long totalFirePercent = hinekoraProc ? HinekoraLifePercent(Get) : 0L;
         long hinekoraPercent = totalFirePercent;
 
         if (!totemOnly)

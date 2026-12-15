@@ -544,7 +544,7 @@ public sealed class MonsterElementalAilments
             chilling = combined;
         }
         return Apply(new(Kind.Chill, now, now + ChillBaseSeconds, Effectiveness(chilling * AsThough(Kind.Chill, attacker), threshold,
-            EffectModifier(Kind.Chill, attacker, target), ChillCap(attacker), attacker(Stat.ChillMinimumSlowPct)))
+            EffectModifier(Kind.Chill, attacker, target) * ColdHitAilmentMore(attacker), ChillCap(attacker), attacker(Stat.ChillMinimumSlowPct)))
         {
             MoreTaken = attacker(Stat.EnemiesChilledByHitsTakeDamageIncreasedByChillEffect) != 0,
             ColdTaken = coldTakenFromChill,
@@ -839,9 +839,23 @@ public sealed class MonsterElementalAilments
         long targetSelf = kind == Kind.Chill
             ? (long)target(Stat.ChillEffectivenessOnSelfPlusPct) + target(Stat.ColdAilmentEffectOnSelfPlusPct)
             : (long)target(Stat.ShockedEffectOnSelfPlusPct) + target(Stat.LightningAilmentEffectOnSelfPlusPct);
-        double code = Math.Max(0, 1 + attVirt / 100.0) * Math.Max(0, 1 + rangerMore / 100.0) * Math.Max(0, 1 + targetSelf / 100.0);
+        double code = Math.Max(0, 1 + attVirt / 100.0) * Math.Max(0, 1 + rangerMore / 100.0) * Math.Max(0, 1 + targetSelf / 100.0)
+            * (kind == Kind.Shock ? LightningAilmentMore(attacker) : 1);
         return !Quantities.HasOverrides ? code : Quantities.OfDouble("ailment_effect_modifier", code, EffectModInputs, [attVirt, rangerMore, targetSelf]);
     }
+
+    /// <summary>Optional server-only "N% more Effect of Lightning Ailments" (Shock and Sap, any source, after the
+    /// increased modifiers and before the cap). 0 (stock) leaves the factor at exactly 1.</summary>
+    public static readonly uint LightningAilmentEffectMoreStat = Stat.Of("lightning_ailment_effect_more_pct");
+    /// <summary>Optional server-only "N% more Effect of Cold Ailments" for ailments inflicted by hits (Chill and
+    /// Brittle magnitude; Freeze duration and ground or other no-hit sources are not touched).</summary>
+    public static readonly uint ColdHitAilmentEffectMoreStat = Stat.Of("cold_hit_ailment_effect_more_pct");
+
+    public static double LightningAilmentMore(Func<uint, int> attacker) =>
+        attacker(LightningAilmentEffectMoreStat) is var v and not 0 ? Math.Max(0, 1 + v / 100.0) : 1;
+
+    public static double ColdHitAilmentMore(Func<uint, int> attacker) =>
+        attacker(ColdHitAilmentEffectMoreStat) is var v and not 0 ? Math.Max(0, 1 + v / 100.0) : 1;
 
     /// <summary>One inflicted ailment with its base duration: the attacker's and target's duration modifiers, a freeze
     /// under 0.3 s discarded, the target's immunity. Null when it does not apply. The attacker's increase and the
