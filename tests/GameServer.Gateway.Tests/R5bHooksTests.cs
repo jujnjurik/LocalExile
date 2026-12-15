@@ -145,8 +145,10 @@ public sealed class R5bHooksTests : IDisposable
         Assert.Equal(100.0, minionBleedTarget.Bleeds.PerSecond(now), 6);
     }
 
-    [Fact]
-    public async Task Worthy_Foe_applies_independent_multiplier_on_top_of_taunt_against_all_non_taunt_targets()
+    [Theory]
+    [InlineData(200, 160)]
+    [InlineData(1000, 800)]
+    public async Task Worthy_Foe_preserves_each_taunt_baseline(int damage, int allyDamage)
     {
         using var champWire = new CaptureWire();
         using var allyWire = new CaptureWire();
@@ -177,7 +179,7 @@ public sealed class R5bHooksTests : IDisposable
 
         const uint enemyId = 0xE100;
         double now = Game.AreaTime(champ);
-        var attack = new MonsterAttack(1, 1.0, 20, DamagePacket.Of(DamageType.Fire, 1000, 1000))
+        var attack = new MonsterAttack(1, 1.0, 20, DamagePacket.Of(DamageType.Fire, damage, damage))
         {
             Spell = true,
             Ailments = new(100, 0, 0, 0, 0, 0),
@@ -213,30 +215,27 @@ public sealed class R5bHooksTests : IDisposable
         Assert.NotNull(await Game.CreateTotem(champ, decoySource.Id, decoySource.Effect, decoySource.Level, decoyVariety, (104, 100)));
         var decoy = Assert.Single(champ.Totems.All);
 
-        // Vanilla Taunt (worthyFoePct = 0): taunter takes 1.0x, non-taunt targets take 0.9x.
         Assert.Equal(1.0, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, champ, now), 9);
-        Assert.Equal(0.9, Game.TauntedDamageAgainstFactor(ally, enemyId, enemy, ally, now), 9);
+        Assert.Equal(1.0, Game.TauntedDamageAgainstFactor(ally, enemyId, enemy, ally, now), 9);
         Assert.Equal(0.9, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, golem, now), 9);
-        Assert.Equal(0.9, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, decoy, now), 9);
+        Assert.Equal(1.0, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, decoy, now), 9);
 
-        // Worthy Foe (-20%): independent x0.80 stacked on base x0.90 = x0.72 against ally, minion & totem!
         worthyFoePct = -20;
         Game.MarkPlayerStats(champ, PlayerStatStep.Sources);
         Assert.Equal(1.0, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, champ, now), 9);
-        Assert.Equal(0.72, Game.TauntedDamageAgainstFactor(ally, enemyId, enemy, ally, now), 9);
+        Assert.Equal(0.8, Game.TauntedDamageAgainstFactor(ally, enemyId, enemy, ally, now), 9);
         Assert.Equal(0.72, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, golem, now), 9);
-        Assert.Equal(0.72, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, decoy, now), 9);
+        Assert.Equal(0.8, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, decoy, now), 9);
 
-        // Real incoming hits: direct hit + Ignite against taunter = 1.0x; against ally = 0.72x; minion & totem = 0.72x.
         champ.PlayerLife = 10_000;
         ally.PlayerLife = 10_000;
         var champOutcome = Game.CommitMonsterHitLocked(champ, enemyId, enemy, attack, now, (100, 100), (102, 100), false);
         var allyOutcome = Game.CommitMonsterHitLocked(ally, enemyId, enemy, attack, now, (105, 100), (102, 100), false);
         Assert.NotNull(champOutcome);
         Assert.NotNull(allyOutcome);
-        Assert.Equal(1000, champOutcome.Damage);
-        Assert.Equal(720, allyOutcome.Damage);
-        Assert.Equal(0.72, ally.ElementalAilments.Magnitude(PlayerElementalAilments.Kind.Ignite, now)
+        Assert.Equal(damage, champOutcome.Damage);
+        Assert.Equal(allyDamage, allyOutcome.Damage);
+        Assert.Equal(0.8, ally.ElementalAilments.Magnitude(PlayerElementalAilments.Kind.Ignite, now)
             / champ.ElementalAilments.Magnitude(PlayerElementalAilments.Kind.Ignite, now), 6);
 
         var smallGolemAttack = new MonsterAttack(1, 1.0, 20, DamagePacket.Of(DamageType.Fire, 100, 100)) { Spell = true };
@@ -251,7 +250,6 @@ public sealed class R5bHooksTests : IDisposable
         worthyFoePct = -20;
         Game.MarkPlayerStats(champ, PlayerStatStep.Sources);
 
-        // Decoy Totem Lv 1 has 24 Life and inherent 80% less damage taken (0.2x): 50 * 0.2 * 0.72 = 7 vs 50 * 0.2 * 0.9 = 9.
         var decoyAttack = new MonsterAttack(1, 1.0, 20, DamagePacket.Of(DamageType.Physical, 50, 50));
         uint decoyBefore = decoy.Life;
         Assert.True(Game.DecoyTakeHitLocked(champ, decoy, enemy, decoyAttack, now, 1));
@@ -261,15 +259,14 @@ public sealed class R5bHooksTests : IDisposable
         uint decoyBeforeStock = decoy.Life;
         Assert.True(Game.DecoyTakeHitLocked(champ, decoy, enemy, decoyAttack, now, 1));
         uint decoyStockDamage = decoyBeforeStock - decoy.Life;
-        Assert.Equal(7u, decoyWorthyDamage);
-        Assert.Equal(9u, decoyStockDamage);
+        Assert.Equal(8u, decoyWorthyDamage);
+        Assert.Equal(10u, decoyStockDamage);
 
-        // When Decoy Totem itself taunts (not player), Decoy takes 1.0x (ReferenceEquals(target, decoy.Source)) and player takes 0.9x.
         enemy.TauntedUntil = double.NegativeInfinity;
         enemy.TauntingPlayerId = null;
         Game.ApplyDecoyTauntLocked(champ, decoy, now);
         Assert.Equal(1.0, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, decoy, now), 9);
-        Assert.Equal(0.9, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, champ, now), 9);
+        Assert.Equal(1.0, Game.TauntedDamageAgainstFactor(champ, enemyId, enemy, champ, now), 9);
     }
 
     [Fact]

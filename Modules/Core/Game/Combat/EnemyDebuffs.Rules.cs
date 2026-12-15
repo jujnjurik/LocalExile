@@ -101,11 +101,14 @@ public static partial class Game
 
     // Compare entities, since a player and a minion can share the same numeric id.
     internal static double TauntedDamageAgainstFactor(Player viewer, uint attackerId, SpawnedMonster source,
-        object? target, double now, double baseFactor = .9)
+        object? target, double now, double? baseFactor = null)
     {
         if (!double.IsFinite(now)) return 1;
-        double Against(int pct) => baseFactor * TauntedNonTargetDamageFactor(ActorScale.Saturate(
-            (long)pct + source.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]));
+        // Minions take reduced damage from other taunters. Players do so only for allied minion or companion taunts.
+        double Against(int pct, bool alliedMinion = false) =>
+            (baseFactor ?? (target is GolemState.Golem || (alliedMinion && target is Player) ? .9 : 1))
+            * TauntedNonTargetDamageFactor(ActorScale.Saturate(
+                (long)pct + source.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]));
 
         if (source.TauntedUntil > now && source.TauntingPlayerId is uint sourcePlayerId
             && TauntingPlayer(viewer, sourcePlayerId) is { } taunter)
@@ -115,10 +118,10 @@ public static partial class Game
             return ReferenceEquals(target, decoy.Source) ? 1 : Against(0);
         if (ActiveCompanionTaunter(viewer, source, now) is { } companion)
             return ReferenceEquals(target, companion) ? 1
-                : Against(companion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]);
+                : Against(companion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget], alliedMinion: true);
         if (ActiveMinionTaunter(viewer, attackerId, source, now) is { } minion)
             return ReferenceEquals(target, minion) ? 1
-                : Against(minion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget]);
+                : Against(minion.Monster.Effects[Stat.TauntedEnemiesDamagePlusPctFinalVsNonTauntTarget], alliedMinion: true);
         return 1;
     }
 
