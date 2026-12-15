@@ -427,9 +427,10 @@ public static partial class Game
                     var targetRoll = damageRoll.Against(m, now);
                     bool RollContactCritical()
                     {
-                        int critChance = CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
+                        int critChance = CalculatedRiskChance(player, m, CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId),
                             SupportedCriticalChanceVsBlinded(player, skillId, release: false, null),
-                            SupportedCriticalChanceVsGround(player, skillId, release: false, null));
+                            SupportedCriticalChanceVsGround(player, skillId, release: false, null)),
+                            playerStats, skillStats, false, now);
                         return CanCritTarget(m, playerStats, now)
                             && RollCriticalStrike(player, fullLifeStrike.CriticalChance(critChance), skillStats,
                                 attack: true, skillRoll: criticalRoll, playerStats: playerStats)
@@ -446,7 +447,7 @@ public static partial class Game
                     rolled = targetRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage, lightningLuck);
                     rolled = HitRollModifiers.ApplyStrikeDamage(rolled, critical, playerStats);
                     int sourceMultiplier = CriticalMultiplierWithWeapon(critMult, m, local);
-                    int multiplier = CriticalMultiplierOn(m, sourceMultiplier, now, playerStats, skillStats);
+                    int multiplier = CriticalMultiplierOn(player, m, sourceMultiplier, now, playerStats, skillStats);
                     var (damage, _, mitigated, takenRules) = ResolveMonsterHit(m, rolled, critical, attack: true, now, resMods, pen,
                         targetRoll.InvertsResistance(AreaRng(player)), AreaRng(player));
                     if (critical) damage = DamageModel.CriticalDamage(damage, multiplier);

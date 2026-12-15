@@ -155,7 +155,7 @@ public static partial class Game
             double addedEffectiveness = SkillsFor(Player).DamageCoefficients(supported.Effect, supported.Level).Added / 10000d;
             var rng = AreaRng(Player);
             var hitRolls = HitRollsFor(caster).ForSkill(own.GetValueOrDefault, spell: false,
-                elementalSkill: IsElementalSkill(Player, supported.Effect));
+                elementalSkill: IsElementalSkill(Player, supported.Effect), secondary: true);
             var mods = HitResistMods(caster, own);
             var penetration = Penetration.Of(caster, Stats, false, own);
             var ailmentRows = AilmentPanelStats.Compute(new("secondary", false) { CapturePoisonAgainstVines = true }, packet, conversion, Get);
@@ -177,7 +177,8 @@ public static partial class Game
                 var contact = added.IsZero ? hit : ResolveHit(packet.Add(DamageType.Physical, added));
                 if (contact.IsZero) continue;
                 bool critical = scavenging && CanCritTarget(monster, caster, now)
-                    && RollCriticalStrike(Player, CriticalChanceOn(Player, id, criticalChance, null),
+                    && RollCriticalStrike(Player, CalculatedRiskChance(Player, monster, CriticalChanceOn(Player, id, criticalChance, null),
+                        caster, own, false, now),
                         own, attack: false, skillRoll: criticalRoll, playerStats: caster);
                 var rolled = contact.Roll(rng, hitRolls.DamageExtraRolls);
                 if (scavenging)
@@ -191,7 +192,7 @@ public static partial class Game
                 var (damage, _, resisted, takenRules) = ResolveMonsterHit(monster,
                     rolled, critical, attack: false, now, mods, PenetrationAgainst(Player, id, now, penetration),
                     invert, rng, trapOrMine: device is not null, spell: false);
-                int criticalMultiplier = critical ? CriticalMultiplierOn(monster, SupportedCriticalMultiplier(Player, skill), now, caster, own) : 100;
+                int criticalMultiplier = critical ? CriticalMultiplierOn(Player, monster, SupportedCriticalMultiplier(Player, skill), now, caster, own) : 100;
                 if (critical) damage = DamageModel.CriticalDamage(damage, criticalMultiplier);
                 int chaos = MonsterHitChaosDamage(monster, resisted, spell: false, now, damage, takenRules);
                 uint lifeBefore = monster.Life;

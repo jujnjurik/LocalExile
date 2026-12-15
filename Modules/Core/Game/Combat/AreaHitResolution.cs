@@ -355,7 +355,8 @@ public static partial class Game
         var sweepDamageRoll = WithExertedAttackRollModifiers(hitRolls.WithoutDamageScaling()
             .ForSkill(state.SkillStat, state.Spell, finalRepeat: finalSpellRepeat,
                 intelligence: player.Pools.Intelligence, elementalSkill: IsElementalSkill(player, gem.Effect),
-                effectId: state.EffectId, area: forceArea || skillCatalog.IsArea(gem.Effect)),
+                effectId: state.EffectId, area: forceArea || skillCatalog.IsArea(gem.Effect),
+                secondary: state.HitPlan.Kind == SkillHitKind.Secondary),
             state.CryExerted == true, totalExertWarcries, playerStats, skillStats)
             .ForWeapon(local).WithSkillLuck(extraArcRolls);
         // Mace Mastery: "chance to deal Double Damage with Attacks if Attack Time is longer than 1 second".
@@ -767,7 +768,7 @@ public static partial class Game
             int sourceMultiplier = snap.HasStunnedCritMultiplier
                 ? StunnedTargetCriticalMultiplier(m, weaponMultiplier, playerStats, skillStats, at)
                 : weaponMultiplier;
-            int multiplier = CriticalMultiplierOn(m, sourceMultiplier, at, playerStats, skillStats);
+            int multiplier = CriticalMultiplierOn(player, m, sourceMultiplier, at, playerStats, skillStats);
 
             var resonance = WithResonanceHitLocked(player, skillStats, rolled, snap.ResistMods,
                 snap.Penetration.ResolveTarget(blindedAtContact), at);

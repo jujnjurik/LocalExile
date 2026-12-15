@@ -305,6 +305,19 @@ public static partial class Game
             if (retaliationExpiry is double pastRetaliation) StatsChangeIn(pastRetaliation - now);
             if (MasteryWindowPoolsStale(player, rechargeEvasion, retaliationArmour))
                 MarkLaterStep(player, PlayerStatStep.ClassAttributes);
+            int postBlockWindow = GetIn(stats, PassiveBuffAuras.MoreThanSkillBlockWindowSeconds);
+            if (postBlockWindow > 0
+                && player.RecentEvents.HappenedWithin(StatConditions.Blocked, now, postBlockWindow, out double postBlockExpiry))
+            {
+                StatsChangeIn(postBlockExpiry - now);
+                if (GetIn(stats, PassiveBuffAuras.MoreThanSkillAttackDamageLuckyIfBlocked) != 0)
+                    AddTo(stats, PassiveBuffAuras.ActiveAttackDamageLuckyIfBlocked, 1);
+                if (GetIn(stats, PassiveBuffAuras.MoreThanSkillIgnorePhysicalReductionIfBlocked) != 0)
+                {
+                    AddTo(stats, PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked, 1);
+                    AddTo(stats, Stat.HitsIgnoreEnemyMonsterPhysicalDamageReduction, 1);
+                }
+            }
             if (player.RecentEvents.NextExpiry(now) is double expiry) StatsChangeIn(expiry - now);
             if (GetIn(stats, Stat.LifeRegenerationPerMinutePctPerAilmentAffectingYou) is int regenerationPerAilment and not 0)
             {

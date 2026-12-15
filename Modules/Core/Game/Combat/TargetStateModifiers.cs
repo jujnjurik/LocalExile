@@ -346,7 +346,8 @@ public static class TargetStateModifiers
             || Has(Stat.AdditionalCriticalStrikeChancePermyriadPerPoisonOnEnemyUpTo2Pct)
             || Has(Stat.AmbushPassiveCriticalStrikeChanceVsEnemiesOnFullLifePlusPctFinal)
             || Has(Stat.AssassinatePassiveCriticalStrikeChanceVsEnemiesOnLowLifePlusPctFinal)
-            || Has(Stat.AssassinCriticalStrikeChancePlusPctFinalVsEnemiesNotOnLowLife);
+            || Has(Stat.AssassinCriticalStrikeChancePlusPctFinalVsEnemiesNotOnLowLife)
+            || Has(PassiveBuffAuras.CalculatedRiskCritChanceVsShocked);
     }
     public static TargetStateEffects Evaluate(in TargetStateSnapshot state, TargetStateContext context,
         IReadOnlyDictionary<uint, int> playerStats, IReadOnlyDictionary<uint, int>? skillStats = null,
@@ -490,6 +491,7 @@ public static class TargetStateModifiers
         int critMultiplier = 0;
 
         if (state.Chilled) critIncreased += Sum(Stat.GlobalCriticalStrikeChancePlusPctVsChilledEnemies); // Cospri's Malice
+        if (state.Shocked) critIncreased += Sum(PassiveBuffAuras.CalculatedRiskCritChanceVsShocked);
         if (state.HasLightningExposure) critIncreased += Sum(Stat.CriticalStrikeChancePlusPctVsEnemiesWithLightningExposure);
         if (state.Taunted) critIncreased += Sum(Stat.CriticalStrikeChancePlusPctVsTauntedEnemies);
         if (state.Cursed) critIncreased += Sum(Stat.CriticalStrikeChanceAgainstCursedEnemiesPlusPct);

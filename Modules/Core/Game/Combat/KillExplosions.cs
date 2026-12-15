@@ -208,7 +208,8 @@ public static partial class Game
         var packet = resolveHit(basis);
         var hitRolls = HitRollsFor(playerStats) with { AreaHit = true };
         var rng = AreaRng(player);
-        var rolls = source is null ? default : HitRollsFor(source.Caster).ForSkill(source.Skill.GetValueOrDefault, spell: false);
+        var rolls = source is null ? default : HitRollsFor(source.Caster).ForSkill(source.Skill.GetValueOrDefault, spell: false, secondary: true);
+        bool ignorePhys = playerStats.GetValueOrDefault(PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked) != 0;
         var blind = source is null ? default : BlindHitInput.CaptureSecondary(source.Caster, source.Skill);
         foreach (var (id, enemy) in player.Area.MonstersNear(at, radius))
         {
@@ -229,12 +230,13 @@ public static partial class Game
             }
             var resisted = MitigateMonsterHit(enemy, contact, now, PenetrationAgainst(player, id, now, penetration),
                 cannotPenetrate, invertElemental: invert);
-            int damage = MonsterTakesMitigated(enemy, resisted, false, now);
+            int damage = MonsterTakesMitigated(enemy, resisted, false, now, ignorePhysicalReduction: ignorePhys);
             uint lifeBefore = enemy.Life;
+            var takenRules = new HitTakenRules(0, 0, ignorePhys);
             void LeechFromHit() => LeechOnHitTargetLocked(player, enemy,
-                MonsterTakenComponents(enemy, resisted, spell: false, now, default), damage, leech!, id);
+                MonsterTakenComponents(enemy, resisted, spell: false, now, takenRules), damage, leech!, id);
             if (ApplyTypedMonsterHitLocked(player, enemy, damage,
-                MonsterHitChaosDamage(enemy, resisted, spell: false, now, damage), allyAt: at, cull: cull,
+                MonsterHitChaosDamage(enemy, resisted, spell: false, now, damage, takenRules), allyAt: at, cull: cull,
                 onAccepted: leech is null ? null : LeechFromHit) is not { } hit)
                 continue;
             if (source is not null && damage > 0)
@@ -589,8 +591,10 @@ public static partial class Game
             var mitigated = MitigateMonsterHit(m, contact, now, PenetrationAgainst(player, id, now, penetration),
                 cannotPenetrate, lowestResist);
             int witheredElemental = WitheredElementalHitTaken(m, player.Id, now, playerStats);
-            int damage = MonsterTakesMitigated(m, mitigated, false, now, additionalElementalTakenPct: witheredElemental);
-            var taken = new HitTakenRules(0, witheredElemental, false);
+            bool ignorePhys = playerStats.GetValueOrDefault(PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked) != 0;
+            int damage = MonsterTakesMitigated(m, mitigated, false, now, ignorePhysicalReduction: ignorePhys,
+                additionalElementalTakenPct: witheredElemental);
+            var taken = new HitTakenRules(0, witheredElemental, ignorePhys);
             int bypass = MonsterHitChaosDamage(m, mitigated, false, now, damage, taken);
             void LeechFromExplosion() => LeechOnHitTargetLocked(player, m,
                 MonsterTakenComponents(m, mitigated, spell: false, now, taken), damage, leech!, id);

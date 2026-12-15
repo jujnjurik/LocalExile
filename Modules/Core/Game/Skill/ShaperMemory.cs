@@ -204,7 +204,8 @@ public static partial class Game
                     var added = PoachersAddedPhysical(enemy, now);
                     var basis = added.IsZero ? raw : WithAdded(added);
                     bool RollContactCritical() => CanCritTarget(enemy, playerStats, now)
-                        && RollCriticalStrike(player, critChance, own, attack: true, skillRoll: critRoll, playerStats: playerStats);
+                        && RollCriticalStrike(player, CalculatedRiskChance(player, enemy, critChance,
+                            playerStats, own, spell: false, at: now), own, attack: true, skillRoll: critRoll, playerStats: playerStats);
                     bool adjustRange = PlayerHitDamage.HasCriticalPhysicalAttackRange(playerStats);
                     bool critical = adjustRange && RollContactCritical();
                     var packetToRoll = added.IsZero ? hit : Resolve(basis);
@@ -222,7 +223,7 @@ public static partial class Game
                     double physical = rolled[DamageType.Physical].Min;
                     if (critical)
                     {
-                        int multiplier = CriticalMultiplierOn(enemy, critMultiplier, now, playerStats, own);
+                        int multiplier = CriticalMultiplierOn(player, enemy, critMultiplier, now, playerStats, own);
                         damage = DamageModel.CriticalDamage(damage, multiplier);
                         physical *= Math.Max(0, critMultiplier + (double)LifeCriticalMultiplier(enemy, playerStats, own)) / 100d;
                     }
@@ -321,6 +322,10 @@ public static partial class Game
             var conversion = new DamageConversion();
             double effectiveness = AddedEffectiveness(player, effect, level);
             var raw = SpellHit.Resolve(plan, stats, own, conversion, effectiveness, default);
+            var pen = new Penetration.PerType(0, GolemStat(own, Stat.BaseReduceEnemyColdResistancePct), 0, 0)
+            {
+                ElementalVsChilled = Penetration.Of(playerStats, Stats, attack: false, own).ElementalVsChilled,
+            };
             const string projectile = "Metadata/Projectiles/ShaperProjectileLegacyRose";
             var profile = GatewayProjectileModifiers.Resolve(new ProjectileProfile(projectile)
                 { Speed = 90, Radius = 2, Range = 100, Pierce = -1, DirectDamage = true }, Get, attack: false);
@@ -334,7 +339,6 @@ public static partial class Game
                             if (!sourceCurrent() || area.Monsters.GetValueOrDefault(contact.Target.Id) is not { Hostile: true, Dead: false } enemy)
                                 return ProjectileHitResult.Miss;
                             double now = contact.At / (double)ProjectileRuntime.QuantaPerSecond;
-                            var pen = new Penetration.PerType(0, GolemStat(own, Stat.BaseReduceEnemyColdResistancePct), 0, 0);
                             var added = PoachersAddedPhysical(enemy, now);
                             var hit = added.IsZero ? raw : SpellHit.Resolve(plan, stats, own, conversion, effectiveness, added);
                             int damage = MonsterTakes(enemy, hit, AreaRng(player), spell: true, pen, now);

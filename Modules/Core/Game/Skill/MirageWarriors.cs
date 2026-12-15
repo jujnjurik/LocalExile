@@ -862,14 +862,16 @@ public static partial class Game
                         if (w.Hand == AttackHand.Both && off is not null)
                         {
                             int offWeaponCrit = HandWeaponCritical(player, AttackHand.Off, playerStats);
-                            int mainCrit = fullLifeStrike.CriticalChance(CriticalChanceOn(player, id,
+                            int mainCrit = fullLifeStrike.CriticalChance(CalculatedRiskChance(player, m, CriticalChanceOn(player, id,
                                 SupportedCriticalChanceFor(player, skillId, release: false, extraIncrease: 0, weaponCritical: null),
                                 SupportedCriticalChanceVsBlinded(player, skillId, release: false, null),
-                                SupportedCriticalChanceVsGround(player, skillId, release: false, null)));
-                            int offCrit = fullLifeStrike.CriticalChance(CriticalChanceOn(player, id,
+                                SupportedCriticalChanceVsGround(player, skillId, release: false, null)),
+                                playerStats, skillStats, false, now));
+                            int offCrit = fullLifeStrike.CriticalChance(CalculatedRiskChance(player, m, CriticalChanceOn(player, id,
                                 SupportedCriticalChanceFor(player, skillId, release: false, extraIncrease: 0, weaponCritical: offWeaponCrit),
                                 SupportedCriticalChanceVsBlinded(player, skillId, release: false, offWeaponCrit),
-                                SupportedCriticalChanceVsGround(player, skillId, release: false, offWeaponCrit)));
+                                SupportedCriticalChanceVsGround(player, skillId, release: false, offWeaponCrit)),
+                                playerStats, skillStats, false, now));
                             var effectiveOffAccuracy = AccuracyAgainst(player, id, now, offAccuracy!.Value);
                             int offHitChance = AttackHitChanceAt(player, id, m, now, effectiveOffAccuracy, playerStats, ownerAttack: false);
                             return CanCritTarget(m, playerStats, now) && RollDualWieldBothHandsCriticalStrike(player,
@@ -879,9 +881,10 @@ public static partial class Game
                         else
                         {
                             int? swingCrit = SwingWeaponCritical(player, w.Hand, playerStats);
-                            int critChance = CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId, w.Hand),
+                            int critChance = CalculatedRiskChance(player, m, CriticalChanceOn(player, id, SupportedCriticalChance(player, skillId, w.Hand),
                                 SupportedCriticalChanceVsBlinded(player, skillId, release: false, swingCrit),
-                                SupportedCriticalChanceVsGround(player, skillId, release: false, swingCrit));
+                                SupportedCriticalChanceVsGround(player, skillId, release: false, swingCrit)),
+                                playerStats, skillStats, false, now);
                             return CanCritTarget(m, playerStats, now) && RollCriticalStrike(player,
                                 WeaponCriticalChanceOverride(fullLifeStrike.CriticalChance(critChance), local), skillStats,
                                 attack: true, skillRoll: criticalRoll, playerStats: playerStats)
@@ -899,7 +902,7 @@ public static partial class Game
                     rolled = targetRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage, lightningLuck);
                     rolled = HitRollModifiers.ApplyStrikeDamage(rolled, critical, playerStats);
                     int sourceMultiplier = CriticalMultiplierWithWeapon(critMult, m, local);
-                    int multiplier = CriticalMultiplierOn(m, sourceMultiplier, now, playerStats, skillStats);
+                    int multiplier = CriticalMultiplierOn(player, m, sourceMultiplier, now, playerStats, skillStats);
                     var (damage, _, mitigated, takenRules) = ResolveMonsterHit(m, rolled, critical, attack: true, now, resMods,
                         PenetrationAgainst(player, id, now, pen),
                         targetRoll.InvertsResistance(AreaRng(player)), AreaRng(player));

@@ -239,8 +239,8 @@ public static partial class Game
             return resistance with { Value = 0, Maximum = m.Effects.MaximumResistance(type), Penetration = pen.Of(type) };
         if (m.ZeroElementalResistanceUntil is { } zeroResistance && DamageTypes.IsElemental(type)
             && zeroResistance[(int)type] > now)
-            return resistance with { Value = 0, Maximum = m.Effects.MaximumResistance(type), Penetration = pen.Of(type)
-                + (type == DamageType.Cold && m.Ailments.Magnitude(MonsterElementalAilments.Kind.Chill, now) > 0 ? pen.ColdVsChilled : 0) };
+            return resistance with { Value = 0, Maximum = m.Effects.MaximumResistance(type),
+                Penetration = pen.Of(type) + ChilledPenetration(m, type, pen, now) };
         // Doryani's Prototype ("Nearby Enemies have Lightning Resistance equal to yours"): while a wearer keeps his own
         // resistance on the monster (EnemyDebuffsTick's zone), the whole composed value is replaced with it — negative
         // and zero included — and only the cap and penetration still apply. Zero-alloc when no source values are set;
@@ -254,7 +254,8 @@ public static partial class Game
                 if (lowest is null || v < lowest.Value) lowest = v;
             }
             if (lowest is int ownResist)
-                return resistance with { Value = ownResist, Maximum = m.Effects.MaximumResistance(type), Penetration = pen.Of(type) };
+                return resistance with { Value = ownResist, Maximum = m.Effects.MaximumResistance(type),
+                    Penetration = pen.Of(type) + ChilledPenetration(m, type, pen, now) };
         }
         int tyrant = 0;
         if (type != DamageType.Physical && m.HasSourceValues)
@@ -264,9 +265,13 @@ public static partial class Game
                 + (type == DamageType.Fire ? SolarisAspectFireExposurePct(m, now) : 0)
                 + (type == DamageType.Chaos ? PoisonedChaosResistancePct(m, now) + VoidGazeChaosResistancePct(m, now) : 0)
                 + (type == DamageType.Physical ? 0 : m.SpiderWebs.Resistance(now) + ActiveWitherResistances(m, now)),
-            Maximum = m.Effects.MaximumResistance(type), Penetration = pen.Of(type) + (type == DamageType.Cold
-                && m.Ailments.Magnitude(MonsterElementalAilments.Kind.Chill, now) > 0 ? pen.ColdVsChilled : 0) };
+            Maximum = m.Effects.MaximumResistance(type), Penetration = pen.Of(type) + ChilledPenetration(m, type, pen, now) };
     }
+
+    static int ChilledPenetration(SpawnedMonster m, DamageType type, in Penetration.PerType pen, double now) =>
+        (pen.ColdVsChilled != 0 || pen.ElementalVsChilled != 0) && DamageTypes.IsElemental(type)
+            && m.Ailments.Magnitude(MonsterElementalAilments.Kind.Chill, now) > 0
+            ? (type == DamageType.Cold ? pen.ColdVsChilled : 0) + pen.ElementalVsChilled : 0;
 
     readonly record struct ElementalHitResistanceSample(DamageModel.ResistanceValue Fire, DamageModel.ResistanceValue Cold,
         DamageModel.ResistanceValue Lightning, (DamageType Type, DamageModel.ResistanceValue Value)? Lowest = null)
@@ -686,6 +691,7 @@ public static partial class Game
     {
         internal long LowLife { get; init; }
         internal long OtherLife { get; init; }
+        internal long Burning { get; init; }
         internal long LifeBonus(SpawnedMonster target) => LowLife == OtherLife || EnemyOnLowLife(target) ? LowLife : OtherLife;
 
         public static TargetCriticalBonuses From(IReadOnlyDictionary<uint, int>? player, IReadOnlyDictionary<uint, int>? own)
@@ -697,6 +703,7 @@ public static partial class Game
             {
                 LowLife = Sum(Stat.AssassinCriticalStrikeMultiplierPlusVsEnemiesOnLowLife),
                 OtherLife = Sum(Stat.AssassinCriticalStrikeMultiplierPlusVsEnemiesNotOnLowLife),
+                Burning = Sum(PassiveBuffAuras.CalculatedRiskCritMultiVsBurning),
             };
         }
     }
@@ -707,11 +714,16 @@ public static partial class Game
         CriticalMultiplierOn(m, multiplier, TargetCriticalBonuses.From(player, own), double.PositiveInfinity,
             noExtra || player is not null && CriticalHitsDealNoExtraDamage(player, own));
 
-    static int CriticalMultiplierOn(SpawnedMonster m, int multiplier, double at,
-        IReadOnlyDictionary<uint, int> player, IReadOnlyDictionary<uint, int>? own = null) =>
-        CriticalMultiplierOn(m, multiplier, TargetCriticalBonuses.From(player, own), at, CriticalHitsDealNoExtraDamage(player, own));
+    public static int CriticalMultiplierOn(Player attacker, SpawnedMonster m, int multiplier, double at,
+        IReadOnlyDictionary<uint, int> player, IReadOnlyDictionary<uint, int>? own = null)
+    {
+        var bonuses = TargetCriticalBonuses.From(player, own);
+        return CriticalMultiplierOn(m, multiplier, bonuses, at, CriticalHitsDealNoExtraDamage(player, own),
+            burning: bonuses.Burning != 0 && BurningTarget(attacker, m, at));
+    }
 
-    static int CriticalMultiplierOn(SpawnedMonster m, int multiplier, TargetCriticalBonuses bonuses, double at, bool noExtra)
+    static int CriticalMultiplierOn(SpawnedMonster m, int multiplier, TargetCriticalBonuses bonuses, double at, bool noExtra,
+        bool burning = false)
     {
         if (noExtra || m.Effects.NoExtraCriticalDamage || m.Effects.CannotBeCrit) return 100;
         long ordinary = 300;
@@ -722,6 +734,7 @@ public static partial class Game
             if (m.Rarity == MonsterRarity.Unique) ordinary += bonuses.Unique;
             if (m.TauntedUntil > at) ordinary += bonuses.Taunted;
             if (bonuses.Bleeding != 0 && m.Bleeds.IgnitedAt(at)) ordinary += bonuses.Bleeding;
+            if (bonuses.Burning != 0 && (burning || m.Ignites.IgnitedAt(at))) ordinary += bonuses.Burning;
         }
         if (ordinary > 100)
         {

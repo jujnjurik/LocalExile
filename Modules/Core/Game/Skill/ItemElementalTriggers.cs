@@ -11,14 +11,15 @@ public static partial class Game
     {
         bool twice = false;
         bool critical = CanCritTarget(target, stats, now)
-            && RollCriticalStrike(player, CriticalChanceOn(player, id, chance, null), out twice,
+            && RollCriticalStrike(player, CalculatedRiskChance(player, target, CriticalChanceOn(player, id, chance, null),
+                stats, gem.Stats, !attack, now), out twice,
                 gem.Stats, attack, criticalRoll, stats);
         var rolled = HitRollModifiers.ApplyStrikeDamage(rolls.RollBeforeDamageMultiplier(packet, random), critical, stats);
         (damage, _, var resisted, var takenRules) = ResolveMonsterHit(target, rolled, critical, attack, now, mods,
             PenetrationAgainst(player, id, now, penetration), rolls.InvertsResistance(random), random);
         if (critical)
             damage = DamageModel.CriticalDamage(damage, BifurcatedCriticalMultiplier(
-                CriticalMultiplierOn(target, multiplier, now, stats, gem.Stats), twice));
+                CriticalMultiplierOn(player, target, multiplier, now, stats, gem.Stats), twice));
         int chaos = MonsterHitChaosDamage(target, resisted, !attack, now, damage, takenRules);
         var hit = ApplyTypedMonsterHitLocked(player, target, damage, chaos, playerStats: stats,
             critical: critical, breakdown: resisted);

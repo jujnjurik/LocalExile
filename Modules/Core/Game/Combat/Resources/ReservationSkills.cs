@@ -294,8 +294,10 @@ public static partial class Game
         int Own(uint n) => GolemStat(skill.Stats, n);
         var penetration = thunder || tempest ? Penetration.Of(playerStats, Stats, attack: false, skill.Stats) : default;
         var leech = tempest ? HitLeechSources(playerStats, attack: false, skill.Stats) : default;
+        bool ignorePhys = playerStats.GetValueOrDefault(PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked) != 0;
         var hitRolls = HitRollsFor(playerStats).ForSkill(Own, spell,
-            elementalSkill: IsElementalSkill(player, aura.Effect), area: SkillsFor(player).IsArea(aura.Effect));
+            elementalSkill: IsElementalSkill(player, aura.Effect), area: SkillsFor(player).IsArea(aura.Effect),
+            secondary: !spell && !SkillsFor(player).IsAttack(aura.Effect));
         LeechSources? thunderLeech = null;
         if (thunder && Own(Stat.LifeLeechFromAnyDamagePermyriad) is > 0 and var lifeLeech)
         {
@@ -341,6 +343,7 @@ public static partial class Game
                         + (herald ? Player(Stat.AdditionalCriticalStrikeChancePermyriadWithHeraldSkills) : 0),
                         (long)Player(Stat.CriticalStrikeChancePlusPct) + Own(Stat.CriticalStrikeChancePlusPct), Player, Own);
                 criticalChance += BrittleCriticalChance(m, now);
+                criticalChance = CalculatedRiskChance(player, m, criticalChance, playerStats, skill.Stats, spell, at: now);
                 bool twiceCritical = false;
                 bool critical = CanCritTarget(m, playerStats, now)
                     && RollCriticalStrikeCore(player, criticalChance, out twiceCritical, skill.Stats, attack: false,
@@ -349,6 +352,8 @@ public static partial class Game
                     : CriticalHitMultiplier(150L + Player(Stat.BaseCriticalStrikeMultiplierPlus)
                         + Own(Stat.BaseCriticalStrikeMultiplierPlus), playerStats, skill.Stats);
                 multiplier = BifurcatedCriticalMultiplier(multiplier, twiceCritical);
+                if (playerStats.GetValueOrDefault(PassiveBuffAuras.CalculatedRiskCritMultiVsBurning) != 0)
+                    multiplier = CriticalMultiplierOn(player, m, multiplier, now, playerStats, skill.Stats);
                 var rolled = hitRolls.RollBeforeDamageMultiplier(targetPacket, AreaRng(player)).Scale(critical ? multiplier / 100.0 : 1);
                 rolled = hitRolls.Against(m, now).ForCriticalStrike(critical, playerStats, skill.Stats)
                     .ApplyDamageMultiplier(rolled, AreaRng(player));
@@ -361,8 +366,9 @@ public static partial class Game
                     elementalUsesLowestResistance: Player(Stat.ElementalDamageResistedByLowestElementalResistance) != 0,
                     invertElemental: invertElemental);
                 int witheredElemental = WitheredElementalHitTaken(m, player.Id, now, playerStats);
-                var takenRules = new HitTakenRules(0, witheredElemental, false);
-                int damage = MonsterTakesMitigated(m, mitigated, spell, now, random: AreaRng(player),
+                var takenRules = new HitTakenRules(0, witheredElemental, ignorePhys);
+                int damage = MonsterTakesMitigated(m, mitigated, spell, now,
+                    ignorePhysicalReduction: ignorePhys, random: AreaRng(player),
                     additionalElementalTakenPct: witheredElemental);
                 int chaosDamage = MonsterHitChaosDamage(m, mitigated, spell, now, damage, takenRules);
                 uint lifeBefore = m.Life;

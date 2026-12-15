@@ -11,7 +11,7 @@ namespace GameServer.Gateway.Tests;
 // Unit tests for #90 Q1 fork hooks (R6-B P3 review fixes + Perfect Crime live trap/mine count + Measured Retaliation).
 public sealed class Q1HooksTests
 {
-    sealed class Fixture : IDisposable
+    internal sealed class Fixture : IDisposable
     {
         readonly CaptureWire wire = new();
         readonly IGameLogic? previousLogic = Program.GameLogicOrNull;
@@ -21,8 +21,9 @@ public sealed class Q1HooksTests
         internal readonly Player Player;
         internal readonly Game.ProjectileSession Session;
 
-        static Player CreatePlayer(CaptureWire wire) => new(new(1, "q1", 1000, 1000, 100, 100, null, []), 1, 1)
+        static Player CreatePlayer(CaptureWire wire, Random? criticalRandom) => new(new(1, "q1", 1000, 1000, 100, 100, null, []), 1, 1)
         {
+            CriticalRandom = criticalRandom ?? Random.Shared,
             Character = { Name = $"q1-{Guid.NewGuid():N}", Experience = CharacterStats.ExperienceFor(100) },
             Instance = new(),
             PlayerLife = 10000,
@@ -32,11 +33,11 @@ public sealed class Q1HooksTests
             LeagueModule = new(new GameServer.Core.Accounts.League("q1", "Standard", false, false), new HashSet<string>(["Game"]))
         };
 
-        internal Fixture(TestClock clock)
+        internal Fixture(TestClock clock, Random? criticalRandom = null)
         {
             Game.CombatLifetime = Lifetime;
             Program.SetGameLogic(new GameServer.Modules.Game.GameLogic(Lifetime));
-            Player = CreatePlayer(wire);
+            Player = CreatePlayer(wire, criticalRandom);
             Player.Clock.Start();
             Player.Summons.Restored = Player.Golems.Restored = true;
             requirements = GameEvents.RequirementExemptions.Add("Game",
@@ -86,7 +87,7 @@ public sealed class Q1HooksTests
     static readonly MethodInfo MitigateMonsterHitMethod = typeof(Game).GetMethod("MitigateMonsterHit", BindingFlags.NonPublic | BindingFlags.Static)!;
     static readonly MethodInfo PlacedSkillsTickMethod = typeof(Game).GetMethod("PlacedSkillsTick", BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    sealed class TestClock : IPlayerUpdateSchedule
+    internal sealed class TestClock : IPlayerUpdateSchedule
     {
         public double At = 20;
         public double Now(Player player) => At;

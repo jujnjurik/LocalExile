@@ -1746,10 +1746,10 @@ public static partial class Game
         string? effect = SkillsFor(player).EffectId(placed.Effect);
         if (placed.Offense is not null && spell && effect == "FireTrap" && !placed.Mine)
             hitMore *= Math.Max(0, 1 + owner.GetValueOrDefault(Stat.RighteousFireSpellDamagePlusPctFinal) / 100d);
+        bool attack = SkillsFor(player).IsAttack(placed.Effect);
         var hitRolls = HitRollsFor(owner).ForSkill(placed.Own.GetValueOrDefault, spell,
             elementalSkill: IsElementalSkill(player, placed.Effect), effectId: effect,
-            area: SkillsFor(player).IsArea(placed.Effect)).ForWeapon(offenseSnapshot?.WeaponLocal);
-        bool attack = SkillsFor(player).IsAttack(placed.Effect);
+            area: SkillsFor(player).IsArea(placed.Effect), secondary: !spell && !attack).ForWeapon(offenseSnapshot?.WeaponLocal);
         int burningMorePct = GolemStat(placed.Own, Stat.FlamethrowerTrapDamagePlusPctFinalVsBurningEnemies);
         int morePerCurse = GolemStat(placed.Own, Stat.ActiveSkillHitDamagePlusPctFinalPerCurseOnTarget);
         int killingBlowImpale = placed.Own.GetValueOrDefault(Stat.ApplyEnemyImpaleDamageToNearbyEnemiesOnKillingBlowPctChance);
@@ -1795,11 +1795,16 @@ public static partial class Game
         bool targetedSpell = spatialSpell || fireTrap || hexblast || arcSplit is not null || shockNova is not null
             || cascade is not null || ruinSession is not null;
         bool resolveHit = targetedSpell || placed.Own.GetValueOrDefault(Stat.HitsIgnoreAllEnemyMonsterResistances) != 0
-            || placed.Own.GetValueOrDefault(Stat.HitsIgnoreEnemyMonsterPhysicalDamageReduction) != 0;
+            || placed.Own.GetValueOrDefault(Stat.HitsIgnoreEnemyMonsterPhysicalDamageReduction) != 0
+            || playerStats.GetValueOrDefault(PassiveBuffAuras.ActiveIgnorePhysicalReductionIfBlocked) != 0;
         var mods = resolveHit ? HitResistMods(playerStats, placed.Own) : default;
         var penetration = targetedSpell ? Penetration.Of(playerStats, Stats, attack, placed.Own)
-            : new Penetration.PerType { FireVsBlinded = ActorScale.Saturate((long)owner.GetValueOrDefault(Stat.ReduceEnemyFireResistancePctVsBlindedEnemies)
-                + placed.Own.GetValueOrDefault(Stat.ReduceEnemyFireResistancePctVsBlindedEnemies)) };
+            : new Penetration.PerType
+            {
+                FireVsBlinded = ActorScale.Saturate((long)owner.GetValueOrDefault(Stat.ReduceEnemyFireResistancePctVsBlindedEnemies)
+                    + placed.Own.GetValueOrDefault(Stat.ReduceEnemyFireResistancePctVsBlindedEnemies)),
+                ElementalVsChilled = Penetration.Of(playerStats, Stats, attack, placed.Own).ElementalVsChilled,
+            };
         penetration = WithPlacedPenetration(penetration, playerStats, placed.Own, placed.Mine);
         int arcRolls = arcSplit is null ? 0 : ArcExtraRolls(player, ArcSurgingEffect, playerStats);
         var skillRolls = hitRolls.WithSkillLuck(arcRolls);
@@ -1904,7 +1909,7 @@ public static partial class Game
                 takenRules = new(BearTrapDamageTaken(m, now), 0, false, overwhelmPhys);
             }
             int sourceMultiplier = StunnedTargetCriticalMultiplier(m, multiplier, owner, placed.Own, now);
-            int hitMultiplier = critical ? CriticalMultiplierOn(m, sourceMultiplier, now, owner, placed.Own) : 100;
+            int hitMultiplier = critical ? CriticalMultiplierOn(player, m, sourceMultiplier, now, owner, placed.Own) : 100;
             int criticalDamageMultiplier = BifurcatedCriticalMultiplier(hitMultiplier, twiceCritical);
             if (critical) damage = DamageModel.CriticalDamage(damage, criticalDamageMultiplier);
             int chaosDamage = MonsterHitChaosDamage(m, mitigated, spell, now, damage, takenRules);

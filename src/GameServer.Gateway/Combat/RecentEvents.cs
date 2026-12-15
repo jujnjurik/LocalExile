@@ -352,6 +352,18 @@ public sealed class RecentEvents
         lock (gate) return HappenedLocked(key, now);
     }
 
+    public bool HappenedWithin(string key, double now, double windowSeconds, out double expiresAt)
+    {
+        expiresAt = double.NegativeInfinity;
+        if (windowSeconds <= 0) return false;
+        lock (gate)
+        {
+            if (!last.TryGetValue(key, out double at) || !Recent(at, now, windowSeconds)) return false;
+            expiresAt = at + windowSeconds;
+            return true;
+        }
+    }
+
     bool HappenedLocked(string key, double now) => last.TryGetValue(key, out double at) && Recent(at, now, Window(key));
 
     public (double From, double Until)? LastWindow(string key)

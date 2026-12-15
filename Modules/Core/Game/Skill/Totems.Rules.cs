@@ -1363,9 +1363,10 @@ public static partial class Game
             bool twiceCritical = false;
             bool RollContactCritical()
             {
-                int chance = CriticalChanceOn(player, id,
+                int chance = CalculatedRiskChance(player, m, CriticalChanceOn(player, id,
                     SupportedCriticalChanceFor(player, totem.SkillId, release: false, extraIncrease: extraCriticalIncrease),
-                    SupportedCriticalChanceVsBlinded(player, totem.SkillId, false), SupportedCriticalChanceVsGround(player, totem.SkillId, false));
+                    SupportedCriticalChanceVsBlinded(player, totem.SkillId, false), SupportedCriticalChanceVsGround(player, totem.SkillId, false)),
+                    caster, skill.Stats, !attack, now);
                 return CanCritTarget(m, caster, now)
                     && RollCriticalStrike(player, forceCritical ? 10_000 : chance, out twiceCritical, skill.Stats,
                         attack, skillRoll: criticalRoll, playerStats: caster, forced: forceCritical)
@@ -1376,7 +1377,8 @@ public static partial class Game
             if (crit)
                 contactHit = contactHit.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(caster), keepPhysicalOrigin: true);
             var rolled = WithConditionalSupportDamageLocked(player, skill.Stats, attack, m,
-                GameEvents.WithOutgoingDamage(player, caster, m, hitRolls.RollWithExtraRolls(contactHit, AreaRng(player), 0)), now);
+                GameEvents.WithOutgoingDamage(player, caster, m, hitRolls.RollWithExtraRolls(contactHit, AreaRng(player),
+                    attack && hitRolls.AttackDamageExtraRolls > 0 ? hitRolls.DamageExtraRolls : 0)), now);
             if (shockConduit) rolled = rolled.Scale(ConduitHitMore(conduitShock, conduitHitPct));
             if (flameSurgeBurningMore != 0 && BurningTarget(player, m, now))
                 rolled = rolled.Scale(Math.Max(0, 1 + flameSurgeBurningMore / 100d));
@@ -1391,7 +1393,7 @@ public static partial class Game
                 PenetrationAgainst(player, id, now, penetration),
                 hitRolls.InvertsResistance(AreaRng(player)), AreaRng(player));
             int sourceMultiplier = crit ? SupportedCriticalMultiplier(player, totem.SkillId) : 100;
-            int criticalMultiplier = crit ? CriticalMultiplierOn(m, sourceMultiplier, now, caster, skill.Stats) : 100;
+            int criticalMultiplier = crit ? CriticalMultiplierOn(player, m, sourceMultiplier, now, caster, skill.Stats) : 100;
             if (crit) damage = DamageModel.CriticalDamage(damage, BifurcatedCriticalMultiplier(criticalMultiplier, twiceCritical));
             int chaosDamage = MonsterHitChaosDamage(m, mitigated, spell: !attack, now, damage, takenRules);
             if (blockedPct > 0)

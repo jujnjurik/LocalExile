@@ -283,7 +283,8 @@ public static partial class Game
             bool crit = adjustRange && RollContactCritical();
             if (crit)
                 packet = packet.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(caster), keepPhysicalOrigin: true);
-            packet = packet.Roll(random);
+            int extraRolls = OrbAttackRolls(caster, supported.Stats, !spell && inputs.Attack, inputs.Secondary);
+            packet = packet.Roll(random, extraRolls);
             if (!adjustRange) crit = RollContactCritical();
             ApplyHydroHit(sphere, packet, crit, caster, supported.Stats, at, random);
         }

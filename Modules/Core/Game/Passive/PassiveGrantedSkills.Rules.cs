@@ -680,7 +680,8 @@ public static partial class Game
                 var rolled = targetRoll.RollBeforeCritical(profile.Hit, AreaRng(player), criticalDoubleDamage, out var lightningLuck);
                 bool twiceCritical = false;
                 bool critical = CanCritTarget(m, playerStats, hitAt)
-                    && RollCriticalStrike(player, CriticalChanceOn(player, id, chance, vsBlinded, vsProfane),
+                    && RollCriticalStrike(player, CalculatedRiskChance(player, m, CriticalChanceOn(player, id, chance, vsBlinded, vsProfane),
+                        playerStats, own, true, hitAt),
                         out twiceCritical, own, attack: false, playerStats: playerStats);
                 rolled = targetRoll.CompleteCriticalMultiplier(rolled, AreaRng(player), critical, criticalDoubleDamage, lightningLuck);
                 rolled = HitRollModifiers.ApplyStrikeDamage(rolled, critical, playerStats);
@@ -689,7 +690,7 @@ public static partial class Game
                     PenetrationAgainst(player, id, hitAt, pen),
                     hitRolls.InvertsResistance(AreaRng(player)), AreaRng(player), additionalElementalTakenPct: witheredElemental);
                 if (critical) damage = DamageModel.CriticalDamage(damage,
-                    BifurcatedCriticalMultiplier(CriticalMultiplierOn(m, multiplier, hitAt, playerStats, own), twiceCritical));
+                    BifurcatedCriticalMultiplier(CriticalMultiplierOn(player, m, multiplier, hitAt, playerStats, own), twiceCritical));
                 int chaosDamage = MonsterHitChaosDamage(m, mitigated, spell: true, hitAt, damage, takenRules);
                 if (blockedPct > 0)
                 {

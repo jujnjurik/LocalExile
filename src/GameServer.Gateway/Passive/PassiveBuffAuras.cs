@@ -91,6 +91,8 @@ public static class PassiveBuffAuras
     const string ShieldRadiusTemplate = "ReservedManaShieldRadius";
     const string OneStepAheadTemplate = "OneStepAheadEffects";
     const string MeasuredRetaliationTemplate = "MeasuredRetaliationBleedWeakening";
+    const string MoreThanSkillTemplate = "MoreThanSkillPostBlockEffects";
+    const string CalculatedRiskTemplate = "CalculatedRiskEffects";
     public static readonly uint ManaAreaCap = Stat.Of("area_of_effect_from_unreserved_mana_cap_%");
     public static readonly uint ManaCostFinal = Stat.Of("passive_mana_cost_+%_final");
     public static readonly uint BrandElapsedPct = Stat.Of("brand_attached_duration_elapsed_threshold_%");
@@ -105,9 +107,17 @@ public static class PassiveBuffAuras
 
     /// <summary>Server stat carrying the hidden outgoing-damage modifier applied to enemies bleeding from the owner.</summary>
     public static uint BleedAppliedEnemyDamageFinalPct => Stat.Of("bleed_applied_enemy_damage_+%_final");
+    public static readonly uint MoreThanSkillBlockWindowSeconds = Stat.Of("league_more_than_skill_block_window_seconds");
+    public static readonly uint MoreThanSkillAttackDamageLuckyIfBlocked = Stat.Of("league_more_than_skill_attack_damage_lucky_if_blocked");
+    public static readonly uint MoreThanSkillIgnorePhysicalReductionIfBlocked = Stat.Of("league_more_than_skill_ignore_physical_reduction_if_blocked");
+    public static readonly uint ActiveIgnorePhysicalReductionIfBlocked = Stat.Of("league_active_ignore_physical_reduction_if_blocked");
+    public static readonly uint ActiveAttackDamageLuckyIfBlocked = Stat.Of("league_active_attack_damage_lucky_if_blocked");
+    public static readonly uint CalculatedRiskCritMultiVsBurning = Stat.Of("league_calculated_risk_critical_strike_multiplier_+_vs_burning_enemies");
+    public static readonly uint CalculatedRiskCritChanceVsShocked = Stat.Of("league_calculated_risk_critical_strike_chance_+%_vs_shocked_enemies");
 
     static readonly HashSet<string> StatCarrierTemplates = [PoisonCritCapTemplate, AreaRollTemplate, GroundTemplate,
-        ManaAreaTemplate, BrandRateTemplate, ShieldRadiusTemplate, OneStepAheadTemplate, MeasuredRetaliationTemplate];
+        ManaAreaTemplate, BrandRateTemplate, ShieldRadiusTemplate, OneStepAheadTemplate, MeasuredRetaliationTemplate,
+        MoreThanSkillTemplate, CalculatedRiskTemplate];
 
     // On the player and his allies within the radius.
     static readonly HashSet<string> AllyAuraTemplates =
@@ -349,6 +359,19 @@ public static class PassiveBuffAuras
                 else if (id == MeasuredRetaliationTemplate && values.Length == 1)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
                         [.. t.Ints("__col4")], [(BleedAppliedEnemyDamageFinalPct, values[0])]);
+                else if (id == MoreThanSkillTemplate && values.Length == 3)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [
+                            (MoreThanSkillBlockWindowSeconds, values[0]),
+                            (MoreThanSkillAttackDamageLuckyIfBlocked, values[1]),
+                            (MoreThanSkillIgnorePhysicalReductionIfBlocked, values[2]),
+                        ]);
+                else if (id == CalculatedRiskTemplate && values.Length == 2)
+                    aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),
+                        [.. t.Ints("__col4")], [
+                            (CalculatedRiskCritMultiVsBurning, values[0]),
+                            (CalculatedRiskCritChanceVsShocked, values[1]),
+                        ]);
                 // A template whose values do not line up with its definition's stats is left out rather than misapplied.
                 else if (granted.Length == values.Length)
                     aura = new(row, id, (ushort)definition, t.Int("AuraRadius"),

@@ -47,6 +47,7 @@ public static class Penetration
     public readonly record struct PerType(int Fire, int Cold, int Lightning, int Chaos, int ColdVsChilled = 0)
     {
         public int FireVsBlinded { get; init; }
+        public int ElementalVsChilled { get; init; }
 
         /// <summary>The penetration one type of the hit takes; physical has none.</summary>
         public int Of(DamageType type) => type switch
@@ -100,6 +101,8 @@ public static class Penetration
                 attack ? Get(Stat.BaseAttackDamagePenetratesChaosResistPct) : 0, 0, Local(Stat.LocalChaosPenetrationPct), 0),
             ResolveTarget(blocked, Get(Stat.ColdPenetrationPctVsChilledEnemies), 0, 0, 0, 0))
         {
+            ElementalVsChilled = Get(PassiveBuffAuras.CalculatedRiskCritChanceVsShocked) == 0 ? 0
+                : ResolveTarget(blocked, Get(Stat.DamagePenetratesPctElementalResistanceVsChilledEnemies), 0, 0, 0, 0),
             FireVsBlinded = ResolveTarget(blocked, Get(Stat.ReduceEnemyFireResistancePctVsBlindedEnemies), 0, 0, 0, 0),
         };
     }

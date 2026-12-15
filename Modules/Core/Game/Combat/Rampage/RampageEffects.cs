@@ -196,17 +196,20 @@ public static partial class Game
             if (blockedPct == 0) return false;
             // An attack that rolled to hit takes the critical confirmation roll against the same chance, as the
             // Rampage bow projectile and every other attack do; a spell always hits.
-            bool critical = AreaRng(player).Next(10000) < (attack ? 500 : own?.SpellCriticalChance ?? 0)
-                + BrittleCriticalChance(target, now)
+            var caster = CharacterPlayerStats(player);
+            int chance = (attack ? 500 : own?.SpellCriticalChance ?? 0) + BrittleCriticalChance(target, now);
+            if (!attack) chance = CalculatedRiskChance(player, target, chance, caster, null, spell: true, at: now);
+            bool critical = AreaRng(player).Next(10000) < chance
                 && (!attack || EvasionEntropy.ConfirmsCritical(hitChance, player.AttackAccuracyRandom));
             var added = PoachersAddedPhysical(target, now).Scale(addedEffectiveness);
             var random = AreaRng(player);
             damage = RampageOwnedDamage(target, packet.Add(DamageType.Physical, added).Roll(random), critical, attack, now, random);
-            var caster = CharacterPlayerStats(player);
             if (critical)
             {
                 // The animated weapon attacks with its own critical stats. The direct effects use the player's source.
-                int multiplier = attack ? CriticalMultiplierOn(target, 150, caster) : CriticalMultiplierOn(target, 150, now, caster);
+                int multiplier = attack
+                    ? CriticalMultiplierOn(target, 150, caster)
+                    : CriticalMultiplierOn(player, target, 150, now, caster);
                 damage = DamageModel.CriticalDamage(damage, multiplier);
             }
             if (blockedPct > 0)

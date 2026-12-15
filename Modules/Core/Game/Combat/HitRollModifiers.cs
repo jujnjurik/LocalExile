@@ -70,6 +70,7 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
                 Read(Stat.ExtraDamageRollsWithLightningDamageIfHaveBlockedSpellRecently)),
             ElementalExtraRolls = Read(Stat.ElementalDamageAdditionalRollsLuckyShocked) != 0 && Read(Stat.IsShocked) != 0 ? 1 : 0,
             NonCritLightningLucky = Read(Stat.ExtraDamageRollsWithLightningDamageOnNonCriticalHits) != 0,
+            AttackDamageExtraRolls = Read(PassiveBuffAuras.ActiveAttackDamageLuckyIfBlocked) > 0 ? 1 : 0,
         };
     }
 
@@ -78,6 +79,10 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
     public int LightningExtraRolls { get; init; }
     public int DebilitateDamagePct { get; init; }
     public int SappedDamagePct { get; init; }
+    public int AttackDamageExtraRolls { get; init; }
+
+    public HitRollModifiers ForAttack(bool attack = true) =>
+        attack ? WithSkillLuck(AttackDamageExtraRolls) : this;
 
     static readonly string[] DoubleDamageInputs = ["base_chance", "skill_chance", "int_val", "per_10_int", "spell_chance", "echo_chance"],
         SkillLuckInputs = ["current_rolls", "extra_rolls"];
@@ -87,7 +92,7 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
     /// spell_echo_plus_chance_double_damage_%_final. A skill's guarantee, including the socketed trigger support,
     /// is independent of chance modifiers. Attribute-scaled skill stats use complete groups of ten.</summary>
     public HitRollModifiers ForSkill(Func<uint, int> skill, bool spell, bool finalRepeat = false, int intelligence = 0,
-        bool elementalSkill = false, string? effectId = null, bool area = false)
+        bool elementalSkill = false, string? effectId = null, bool area = false, bool secondary = false)
     {
         int skillChance = skill(Stat.ChanceToDealDoubleDamagePct),
             per10Int = skill(Stat.ChanceToDealDoubleDamagePctPer10Intelligence),
@@ -98,7 +103,7 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
         if (Quantities.HasOverrides)
             doubleDamageChance = (int)Math.Clamp(Quantities.Of("hit_roll_double_damage_chance", doubleDamageChance,
                 DoubleDamageInputs, [DoubleDamageChance, skillChance, intelligence, per10Int, spellChance, echoChance]), int.MinValue, int.MaxValue);
-        return this with
+        var rolls = this with
         {
             AreaHit = AreaHit || area,
             DamageExtraRolls = ActorScale.Saturate((long)DamageExtraRolls + skill(Stat.BaseExtraDamageRolls)),
@@ -113,6 +118,7 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
             TripleDamageChance = ElementalTripleDamage && elementalSkill ? 100 : TripleDamageChance,
             NonCritLightningLucky = NonCritLightningLucky || skill(Stat.ExtraDamageRollsWithLightningDamageOnNonCriticalHits) != 0,
         };
+        return rolls.ForAttack(!spell && !secondary);
     }
 
     internal HitRollModifiers WithSkillLuck(int extraRolls)

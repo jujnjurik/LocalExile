@@ -134,6 +134,12 @@ public static partial class Game
     public sealed partial class ProjectileSession : IOrderedProjectileWorld, IProjectileRuntime
     {
         // Hydrosphere and Tornado use the release chance without a monster's defensive modifiers.
+        // Orb contacts normally roll once. Only post-block attacks opt into skill luck here.
+        internal static int OrbAttackRolls(IReadOnlyDictionary<uint, int> caster, IReadOnlyDictionary<uint, int> skill,
+            bool attack, bool secondary) =>
+            attack && !secondary && caster.GetValueOrDefault(PassiveBuffAuras.ActiveAttackDamageLuckyIfBlocked) > 0
+                ? HitRollsFor(caster).ForSkill(skill.GetValueOrDefault, spell: false).DamageExtraRolls : 0;
+
         DamagePacket RollOrbContact(ProjectileDamage contact, ProjectileOffense shot, DamagePacket basis,
             IReadOnlyDictionary<uint, int> stats, out bool critical, out bool twiceCritical)
         {
@@ -142,14 +148,15 @@ public static partial class Game
             bool RollContactCritical(out bool twice) => RollCriticalStrikeCore(Player, shot.CriticalChance, out twice, shot.SkillStats,
                 !shot.Spell, shot.Spell, shot.CriticalRoll, stats, forced: false, random: null, shot.FinalSpellRepeat);
             bool secondary = (contact.IsArea ? shot.SpiderArea?.Secondary : shot.Spider?.Secondary) ?? shot.Secondary;
+            int extraRolls = OrbAttackRolls(stats, shot.SkillStats, !shot.Spell, secondary);
             if (!shot.Spell && !secondary && PlayerHitDamage.HasCriticalPhysicalAttackRange(stats))
             {
                 critical = RollContactCritical(out twiceCritical);
                 if (critical)
                     packet = packet.ScalePhysicalOrigin(PlayerHitDamage.CriticalPhysicalAttackFactors(stats), keepPhysicalOrigin: true);
-                return packet.Roll(contact.Projectile.RandomSource);
+                return packet.Roll(contact.Projectile.RandomSource, extraRolls);
             }
-            var rolled = packet.Roll(contact.Projectile.RandomSource);
+            var rolled = packet.Roll(contact.Projectile.RandomSource, extraRolls);
             critical = RollContactCritical(out twiceCritical);
             return rolled;
         }
@@ -1191,19 +1198,23 @@ public static partial class Game
                 // A Rampage attack that rolls to hit takes the same critical confirmation roll as every other attack
                 // (the ordinary path below confirms with EvasionEntropy.ConfirmsCritical after RollCriticalStrike).
                 // Only an attack needs that confirmation.
-                bool crit = random.Next(10000) < shot.CriticalChance
-                    + BrittleCriticalChance(target, contactTime)
+                var ownerStats = CharacterPlayerStats(Player);
+                int rampageChance = shot.CriticalChance + BrittleCriticalChance(target, contactTime);
+                if (shot.Spell)
+                    rampageChance = CalculatedRiskChance(Player, target, rampageChance, ownerStats, shot.SkillStats,
+                        spell: true, at: contactTime);
+                bool crit = random.Next(10000) < rampageChance
                     && (shot.Spell || EvasionEntropy.ConfirmsCritical(ownedHitChance, Player.AttackAccuracyRandom));
                 int ownedDamage = RampageOwnedDamage(target, raw, crit, !shot.Spell, contactTime, random);
                 if (crit) ownedDamage = DamageModel.CriticalDamage(ownedDamage, CriticalMultiplierOn(target,
-                    shot.CriticalMultiplier, shot.TargetCritical, contactTime, shot.NoExtraCriticalDamage));
+                    shot.CriticalMultiplier, shot.TargetCritical, contactTime, shot.NoExtraCriticalDamage,
+                    burning: shot.TargetCritical.Burning != 0 && BurningTarget(Player, target, contactTime)));
                 if (rampageBlockPct > 0)
                 {
                     ApplyMonsterBlockedDamageLocked(Player, target, rampageBlockPct, ownedDamage, 0, contactTime,
                         allyAt: shot.Spell ? null : RoundCell(contact.Projectile.Use.Origin), byMinion: true);
                     return ProjectileHitResult.Blocked;
                 }
-                var ownerStats = CharacterPlayerStats(Player);
                 var origin = RoundCell(contact.Projectile.Use.Origin);
                 var ownedHit = ApplyMonsterHitLocked(Player, target, ownedDamage, rampageSource: true, playerStats: ownerStats,
                     allyAt: shot.Spell ? null : origin, cull: shot.Spell ? Cull.Of(ownerStats, shot.SkillStats, crit, spell: true)
@@ -1439,10 +1450,12 @@ public static partial class Game
                 baseHit = baseHit.WithPendingChaosShare(chainedChaosPct);
             var packet = new SkillDamageContext(shot.Spell ? SkillHitKind.Spell : SkillHitKind.Attack, player).Hit(baseHit).Scale(more * chainsMore);
             var hitRolls = HitRollsFor(player);
+            bool secondary = (contact.IsArea ? shot.SpiderArea?.Secondary : shot.Spider?.Secondary) ?? shot.Secondary;
             var damageRoll = WithExertedAttackRollModifiers((hitRolls.WithoutDamageScaling())
                 .ForSkill(name => name is var k ? shot.SkillStats.GetValueOrDefault(k) : 0, shot.Spell,
                     finalRepeat: contact.Projectile.Use.RepeatsLeft == 0,
                     elementalSkill: IsElementalSkill(Player, shot.Effect),
+                    secondary: secondary,
                     effectId: shotEffectId, area: contact.IsArea), shot.IntimidatingCryExerted,
                 shotExertWarcries, player, shot.SkillStats).ForWeapon(shot.WeaponLocal).Against(target, at);
             damageRoll = WithAilmentDoubleDamage(damageRoll, Player.Id, target, at, player);
@@ -1481,7 +1494,6 @@ public static partial class Game
                         forced: false, random: null, shot.FinalSpellRepeat)
                     && (shot.Spell || EvasionEntropy.ConfirmsCritical(hitChance, Player.AttackAccuracyRandom));
             }
-            bool secondary = (contact.IsArea ? shot.SpiderArea?.Secondary : shot.Spider?.Secondary) ?? shot.Secondary;
             bool adjustRange = !shot.Spell && !secondary && PlayerHitDamage.HasCriticalPhysicalAttackRange(player);
             bool critical = adjustRange && RollContactCritical();
             if (critical)
@@ -1501,7 +1513,8 @@ public static partial class Game
                 ? ActorScale.Saturate((long)shot.CriticalMultiplier + bonus) : shot.CriticalMultiplier;
             int sourceMultiplier = StunnedTargetCriticalMultiplier(target,
                 CriticalMultiplierWithWeapon(criticalMultiplier, target, weaponLocal), player, shot.SkillStats, at);
-            int multiplier = CriticalMultiplierOn(target, sourceMultiplier, shot.TargetCritical, at, shot.NoExtraCriticalDamage);
+            int multiplier = CriticalMultiplierOn(target, sourceMultiplier, shot.TargetCritical, at, shot.NoExtraCriticalDamage,
+                burning: shot.TargetCritical.Burning != 0 && BurningTarget(Player, target, at));
             bool canBenefitResonance = !shot.FromTrapOrMine && (shot.ActualCaster is null || shot.Mirage);
             bool canGainResonance = canBenefitResonance && !shot.Mirage;
             var resonance = canBenefitResonance
