@@ -1947,7 +1947,7 @@ public static partial class Game
         return SkillAreaStats(player, own, brand.Effect, brand.Totem is not null ? playerStats : null);
     }
 
-    static (HitRollModifiers Ordinary, HitRollModifiers Critical) BrandHitMultipliers(
+    internal static (HitRollModifiers Ordinary, HitRollModifiers Critical) BrandHitMultipliers(
         Player player, IReadOnlyDictionary<uint, int> stats, SupportedGem gem)
     {
         var ordinary = HitRollsFor(stats).ForSkill(gem.Stats.GetValueOrDefault, spell: true,
@@ -1955,7 +1955,7 @@ public static partial class Game
         return (ordinary, ordinary.ForCriticalStrike(true, stats, gem.Stats));
     }
 
-    static void DealBrandSpellHitLocked(
+    internal static void DealBrandSpellHitLocked(
         Player player, ushort skillId, SupportedGem gem, IReadOnlyDictionary<uint, int> playerStats,
         in (HitRollModifiers Ordinary, HitRollModifiers Critical) multipliers,
         uint monsterId, SpawnedMonster m, double now, double hitMore, double ailmentMore,
@@ -1966,7 +1966,8 @@ public static partial class Game
         bool blocked = MonsterBlocks(m, AreaRng(player), spell: true, now, gem.Stats);
         if (blocked && MonsterBlockedDamagePct(m) == 0 && !HitReaction.CanStun(m, now, blocked: true)) return;
         bool playerHit = placement is null && totem is null;
-        if (SupportedHitInputsFor(player, skillId, capturedGem: gem, totem: totem is not null) is not { } inputs) return;
+        if (SupportedHitInputsFor(player, skillId, capturedGem: gem, totem: totem is not null,
+                totemAt: totem?.At) is not { } inputs) return;
         if (!playerHit) inputs = inputs with { Caster = TotemCasterStats(inputs.Caster) };
         var caster = inputs.Caster;
         if (placement is not null)

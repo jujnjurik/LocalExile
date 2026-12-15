@@ -18,11 +18,20 @@ public sealed class Q3HooksTests
     [InlineData(41, 39, 4, 50)]
     [InlineData(39, 39, 3, 50)]
     [InlineData(39, 41, 4, 0)]
-    public async Task Allied_totem_cast_and_hit_follow_its_own_position(int ownerX, int proxyX, int others, int speed)
+    public Task Allied_totem_cast_and_hit_follow_its_own_position(int ownerX, int proxyX, int others, int speed) =>
+        CheckTotemHit(ownerX, proxyX, others, speed, brand: false);
+
+    [Theory]
+    [InlineData(41, 39)]
+    [InlineData(39, 41)]
+    public Task Allied_brand_hit_uses_totem_position_for_crusade(int ownerX, int proxyX) =>
+        CheckTotemHit(ownerX, proxyX, 3, proxyX <= 40 ? 30 : 0, brand: true);
+
+    static async Task CheckTotemHit(int ownerX, int proxyX, int others, int speed, bool brand)
     {
         using var fixture = new Q1HooksTests.Fixture(new(), new NoCrit());
         var p = fixture.Player;
-        ushort skill = fixture.Equip(("Ice Nova", 1)).Single();
+        ushort skill = fixture.Equip((brand ? "Storm Brand" : "Ice Nova", 1)).Single();
         var guardian = new Player(p.Layout, 1, 2)
         {
             Instance = p.Instance, PlayerLife = 100, Connection = { PlayerSent = true }, LeagueModule = p.LeagueModule,
@@ -64,8 +73,14 @@ public sealed class Q3HooksTests
         var session = Game.ProjectilesFor(p);
         try
         {
-            Game.ReleaseTotemNova(p, session, proxy, 30, 1);
-            var inputs = Game.SupportedHitInputsFor(p, skill, area: true, totem: true)!;
+            if (brand)
+            {
+                var stats = Game.CharacterPlayerStats(p);
+                Game.DealBrandSpellHitLocked(p, skill, gem, stats, Game.BrandHitMultipliers(p, stats, gem),
+                    99, target, now, 1, 1, totem: proxy);
+            }
+            else Game.ReleaseTotemNova(p, session, proxy, 30, 1);
+            var inputs = Game.SupportedHitInputsFor(p, skill, area: brand ? null : true, totem: true)!;
             int Base(uint key) => key == PassiveBuffAuras.CrusadeDamage ? 0 : inputs.Get(key);
             var range = Game.SupportedHitFrom(inputs with { Get = Base }, suppress: false).Scale(proxyX <= 40 ? 1.15 : 1);
             Assert.True(range.MinTotal > 100);
