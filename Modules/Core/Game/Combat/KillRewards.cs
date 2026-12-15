@@ -38,7 +38,8 @@ public static partial class Game
         var resolved = stats ?? PlayerStatValues(player);
         int seconds = resolved.GetValueOrDefault(Stat.GainAdrenalineForXSecondsOnKill);
         if (seconds <= 0 || player.WardBreak.Adrenaline(now)) return false;
-        if (!player.WardBreak.GrantAdrenaline(now, seconds * 1000, Stat.GainAdrenalineForXSecondsOnKill)) return false;
+        if (!player.WardBreak.GrantAdrenaline(now, seconds * 1000, Stat.GainAdrenalineForXSecondsOnKill,
+            RecipientEffectTime.Rate(1, resolved.GetValueOrDefault))) return false;
         ApplyOnGainAdrenalineEffectsLocked(player, now, resolved);
         EnsureWardBreakPools(player);
         MarkPlayerStats(player, PlayerStatStep.Sources);
@@ -60,8 +61,11 @@ public static partial class Game
         }
         if (!(rawMs > 0)) return;
         int ms = rawMs >= int.MaxValue ? int.MaxValue : (int)Math.Round(rawMs, MidpointRounding.AwayFromZero);
-        if (ms <= 0 || !player.WardBreak.GrantAdrenaline(now, ms, Stat.GainAdrenalineForXMsPer100MsStunDurationOnYou)) return;
-        ApplyOnGainAdrenalineEffectsLocked(player, now, PlayerStatValues(player));
+        if (ms <= 0 || player.WardBreak.Adrenaline(now)) return;
+        var stats = PlayerStatValues(player);
+        if (!player.WardBreak.GrantAdrenaline(now, ms, Stat.GainAdrenalineForXMsPer100MsStunDurationOnYou,
+            RecipientEffectTime.Rate(1, stats.GetValueOrDefault))) return;
+        ApplyOnGainAdrenalineEffectsLocked(player, now, stats);
         EnsureWardBreakPools(player);
         MarkPlayerStats(player, PlayerStatStep.Sources);
     }

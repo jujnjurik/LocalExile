@@ -33,9 +33,14 @@ public sealed class ElusiveState
     }
 }
 
-public readonly record struct ElusiveGrant(int Critical, int Kill, int Effect, int PowerEffect, int LosePower, int LossRate, int Minimum, int RisingMs)
+/// <param name="TimePassedPct">The player's buff_time_passed_+% as a percentage of normal time (0 = normal), captured when Elusive
+/// is gained: Elusive ages that much faster, so it rises and falls over that much less (or more) time.</param>
+public readonly record struct ElusiveGrant(int Critical, int Kill, int Effect, int PowerEffect, int LosePower, int LossRate, int Minimum, int RisingMs,
+    int TimePassedPct = 0)
 {
     public int RemovalChanceThresholdPct { get; init; }
+    public double Clock => 1 + TimePassedPct / 100d;
+    public static int TimePassedOf(Func<uint, int> get) => (int)Math.Round((RecipientEffectTime.Rate(1, get) - 1) * 100);
 }
 
 public static partial class Game
@@ -94,7 +99,8 @@ public static partial class Game
         return new(Input(ElusiveOnCritical), Input(ElusiveOnKill),
             Input(Stat.ElusiveEffectPlusPct) + Input(Stat.ElusiveEffectOnSelfPlusPct) + Input(Stat.BuffEffectOnSelfPlusPct),
             Input(Stat.ElusiveEffectOnSelfPlusPctPerPowerCharge), Input(Stat.LoseAPowerChargeWhenYouGainElusivePctChance),
-            Input(Stat.ElusiveLossRatePlusPct), Input(Stat.ElusiveMinimumEffectPct), Input(Stat.ElusiveTicksUpInsteadForXMs))
+            Input(Stat.ElusiveLossRatePlusPct), Input(Stat.ElusiveMinimumEffectPct), Input(Stat.ElusiveTicksUpInsteadForXMs),
+            ElusiveGrant.TimePassedOf(Input))
         {
             RemovalChanceThresholdPct = Input(Stat.ElusiveHas50PctChanceToBeRemovedAndReappliedAtPctElusiveEffect),
         };
@@ -192,10 +198,11 @@ public static partial class Game
             + (nightblade is null ? 0 : nightblade.GetValueOrDefault(Stat.ElusiveEffectPlusPct)
                 + (double)nightblade.GetValueOrDefault(Stat.SkillsSupportedByNightbladeHaveElusiveEffectPlusPct)
                 + StatSourceValues(player).GetValueOrDefault(Stat.SkillsSupportedByNightbladeHaveElusiveEffectPlusPct)));
-        state.Rate = 20 / Math.Max(.01, 1 + input.LossRate / 100d);
-        state.RisingSeconds = Math.Max(0, input.RisingMs) / 1000d;
+        // Time passing faster ages Elusive faster: it loses effect faster and its rise is shorter (buff_time_passed_+%).
+        state.Rate = 20 / Math.Max(.01, 1 + input.LossRate / 100d) * input.Clock;
         state.Minimum = ResolveElusiveMinimum(input.Minimum, input.RemovalChanceThresholdPct,
             state.Initial + state.Rate * state.RisingSeconds, rng);
+        state.RisingSeconds = Math.Max(0, input.RisingMs) / 1000d / input.Clock;
         player.ElusiveUntil = now + state.Remaining(now);
         MarkPlayerStats(player, PlayerStatStep.Sources);
         return state.Effect(now) > 0;
@@ -264,8 +271,9 @@ public static partial class Game
         state.FromWitheringStep = true;
         state.FromVaalUse = false;
         state.Initial = Math.Max(0, 100d + effectBonus + (double)power * powerEffect);
-        state.Rate = 20 / Math.Max(.01, 1 + lossRate / 100d);
-        state.RisingSeconds = Math.Max(0, risingMs) / 1000d;
+        double clock = 1 + ElusiveGrant.TimePassedOf(Input) / 100d;
+        state.Rate = 20 / Math.Max(.01, 1 + lossRate / 100d) * clock;
+        state.RisingSeconds = Math.Max(0, risingMs) / 1000d / clock;
         state.Minimum = ResolveElusiveMinimum(minimum, removalThreshold,
             state.Initial + state.Rate * state.RisingSeconds, AreaRng(player));
         player.ElusiveUntil = now + state.Remaining(now);

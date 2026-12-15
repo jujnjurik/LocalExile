@@ -27,8 +27,8 @@ public static partial class Game
 
         buffs.Clear(player.Id, GluttonyStacksBuffRow, player.Id);
         var stats = CharacterPlayerStats(player);
-        double duration = SkillDurationModifiers.Seconds(own.GetValueOrDefault(Stat.SupportGluttonyBaseDisgorgeBuffDurationMs),
-            stats.GetValueOrDefault, own.GetValueOrDefault, SkillDurationModifiers.Kinds.Buff);
+        double duration = RecipientEffectTime.BuffSeconds(SkillDurationModifiers.Seconds(own.GetValueOrDefault(Stat.SupportGluttonyBaseDisgorgeBuffDurationMs),
+            stats.GetValueOrDefault, own.GetValueOrDefault, SkillDurationModifiers.Kinds.Buff), stats.GetValueOrDefault);
         if (duration > 0)
             buffs.Set(player.Id, new(DisgorgeBuffRow, player.Id, U68: Buff.Seconds(duration)));
     }

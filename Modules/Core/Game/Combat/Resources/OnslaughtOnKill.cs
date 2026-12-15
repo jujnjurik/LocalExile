@@ -20,6 +20,9 @@ public sealed class KillOnslaught
     public int TauntedKillMs;
     public int EnemyOnslaughtChance, EnemyChaoticMightChance;
     public double Until = double.NegativeInfinity;
+    /// <summary>The player's buff_time_passed_+% for this buff (1 = normal): a gain of N seconds ends after N / Rate.
+    /// Set when the stats are built; a gain already running keeps the deadline it was given.</summary>
+    public double Rate = 1;
     public double SentUntil = double.NegativeInfinity;
     public ushort Buff;
     // A refresh that moves the shown deadline by less than this keeps the client's buff: a hit every tick would
@@ -54,12 +57,7 @@ public sealed class KillOnslaught
 
     /// <summary>A gain of <paramref name="seconds"/> at <paramref name="now"/> (an effect rule's): whether it started
     /// or lengthened Onslaught. A gain never shortens the Onslaught running.</summary>
-    public bool Extend(double now, double seconds)
-    {
-        if (seconds <= 0 || now + seconds <= Until) return false;
-        Until = now + seconds;
-        return true;
-    }
+    public bool Extend(double now, double seconds) => Gain(now, seconds);
 
     /// <summary>One hit at <paramref name="now"/>: whether it started or lengthened Onslaught ("You gain Onslaught for
     /// X seconds on Hit"). A gain never shortens the Onslaught running.</summary>
@@ -67,8 +65,10 @@ public sealed class KillOnslaught
 
     public bool Gain(double now, double seconds)
     {
-        if (seconds <= 0 || now + seconds <= Until) return false;
-        Until = now + seconds;
+        if (seconds <= 0) return false;
+        double until = now + seconds / Rate;
+        if (until <= Until) return false;
+        Until = until;
         return true;
     }
 
@@ -105,6 +105,7 @@ public static partial class Game
         var rolls = rules is not null ? rules.OnslaughtRolls(get) : KillOnslaught.From(get);
         var onslaught = KillOnslaughtOf(player);
         onslaught.Rolls = rolls;
+        onslaught.Rate = RecipientEffectTime.Rate(1, get);
         onslaught.HitMs = rules is not null ? rules.OnslaughtHitMs(get) : get(Stat.GainOnslaughtOnHitDurationMs);
         onslaught.TauntedKillMs = rules is not null ? rules.OnslaughtTauntedKillMs(get)
             : get(Stat.OnslaughtBuffDurationOnKillingTauntedEnemyMs);

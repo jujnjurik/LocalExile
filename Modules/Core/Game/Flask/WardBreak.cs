@@ -106,7 +106,7 @@ public static partial class Game
         RecordWardBreakTriggers(player, now, attacker);
         int adrenalineMs = stats.GetValueOrDefault(WardBreakEffects.AdrenalineSource);
         if (adrenalineMs > 0 && !AlreadyHasAdrenaline(player, now, stats)
-            && player.WardBreak.GrantAdrenaline(now, adrenalineMs))
+            && player.WardBreak.GrantAdrenaline(now, adrenalineMs, 0, RecipientEffectTime.Rate(1, stats.GetValueOrDefault)))
         {
             OnAdrenalineGainedLocked(player, now, stats);
             player.Pools = PoolsFor(player, player.Pools.Level);
