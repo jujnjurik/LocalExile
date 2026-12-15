@@ -230,15 +230,15 @@ public sealed class Q1HooksTests
         fastPlayer.ElementalAilments.Inflict(PlayerElementalAilments.Kind.Freeze, 100, 4, clock.At, bare.GetValueOrDefault, new Random(3));
         Assert.Equal(0, Game.PlayerActionFactorFrom(fastPlayer, bare.GetValueOrDefault), 6);
 
-        // 2. Stock Pandemic (12126, stat 7672 = 40) must NOT leak into DamageOverTimeMore when league stat is absent.
+        // 2. Pandemic applies unless the league supplies its own bonus.
         const ushort pandemicNode = 12126;
         player.Character.Passives.Add(pandemicNode);
         player.MarkStatsDirty(StatInput.Passives);
         var withPandemic = Game.CharacterPlayerStats(player);
         Assert.Equal(40, withPandemic.GetValueOrDefault(Stat.TricksterDamageOverTimePlusPctFinal));
         Assert.Equal(0, withPandemic.GetValueOrDefault(PassiveBuffAuras.LeagueDamageOverTimeMorePct));
-        Assert.Equal(1.0, DamageStats.DamageOverTimeMore(withPandemic.GetValueOrDefault), 6);
-        Assert.Equal(1.0, DamageStats.SkillDotMore(DamageType.Chaos, withPandemic.GetValueOrDefault), 6);
+        Assert.Equal(1.4, DamageStats.DamageOverTimeMore(withPandemic.GetValueOrDefault), 6);
+        Assert.Equal(1.4, DamageStats.SkillDotMore(DamageType.Chaos, withPandemic.GetValueOrDefault), 6);
 
         var dotBase = new Dictionary<uint, int>
         {
@@ -248,21 +248,23 @@ public sealed class Q1HooksTests
             [Stat.BaseChaosDamageToDealPerMinute] = 600,
         };
         var pandemicCombat = new Dictionary<uint, int>(dotBase) { [Stat.TricksterDamageOverTimePlusPctFinal] = 40 };
-        var leagueCombat = new Dictionary<uint, int>(pandemicCombat) { [PassiveBuffAuras.LeagueDamageOverTimeMorePct] = 25 };
+        var leagueCombat = new Dictionary<uint, int>(dotBase) { [PassiveBuffAuras.LeagueDamageOverTimeMorePct] = 25 };
+        var both = new Dictionary<uint, int>(leagueCombat) { [Stat.TricksterDamageOverTimePlusPctFinal] = 40 };
 
         var phys = Hit(DamageType.Physical, 100);
         var fire = Hit(DamageType.Fire, 100);
-        Assert.Equal(PanelAilmentMax("bleeding", phys, dotBase), PanelAilmentMax("bleeding", phys, pandemicCombat), 6);
-        Assert.Equal(PanelAilmentMax("poison", phys, dotBase), PanelAilmentMax("poison", phys, pandemicCombat), 6);
-        Assert.Equal(PanelAilmentMax("ignite", fire, dotBase), PanelAilmentMax("ignite", fire, pandemicCombat), 6);
-        Assert.Equal(ScaleRf(100, dotBase), ScaleRf(100, pandemicCombat), 6);
-        Assert.Equal(DeathAura(dotBase), DeathAura(pandemicCombat), 6);
-        Assert.Equal(Game.CausticGroundDps(dotBase.GetValueOrDefault, _ => 0),
-            Game.CausticGroundDps(pandemicCombat.GetValueOrDefault, _ => 0), 6);
-
-        Assert.Equal(PanelAilmentMax("bleeding", phys, dotBase) * 1.25, PanelAilmentMax("bleeding", phys, leagueCombat), 4);
-        Assert.Equal(ScaleRf(100, dotBase) * 1.25, ScaleRf(100, leagueCombat), 6);
-        Assert.Equal(DeathAura(dotBase) * 1.25, DeathAura(leagueCombat), 6);
+        foreach (var (stats, factor) in new[] { (pandemicCombat, 1.4), (leagueCombat, 1.25), (both, 1.25) })
+        {
+            Assert.Equal(PanelAilmentMax("bleeding", phys, dotBase) * factor, PanelAilmentMax("bleeding", phys, stats), 6);
+            Assert.Equal(PanelAilmentMax("poison", phys, dotBase) * factor, PanelAilmentMax("poison", phys, stats), 6);
+            Assert.Equal(PanelAilmentMax("ignite", fire, dotBase) * factor, PanelAilmentMax("ignite", fire, stats), 6);
+            Assert.Equal(100 * factor, ScaleRf(100, stats), 6);
+            Assert.Equal(DeathAura(dotBase) * factor, DeathAura(stats), 6);
+            Assert.Equal(Game.CausticGroundDps(dotBase.GetValueOrDefault, _ => 0) * factor,
+                Game.CausticGroundDps(stats.GetValueOrDefault, _ => 0), 6);
+        }
+        both[Stat.CombinedAllDamageOverTimePlusPctFinal] = 20;
+        Assert.Equal(150, ScaleRf(100, both), 6);
 
         // 3. League ActionSpeedMinimumPct = 112 overrides boolean 16787 = 2 under Freeze and Chill, preserves >112%.
         var floor112WithGloves = new Dictionary<uint, int>(vanillaGlovesAndNode)

@@ -61,7 +61,11 @@ public static class DamageStats
     /// (multiplicative across independent stat keys; applied once in SkillDotMore, DeathsOath, and AilmentPanelStats).</summary>
     public static double DamageOverTimeMore(Func<uint, int> get) =>
         More(Stat.CombinedAllDamageOverTimePlusPctFinal, get)
-        * More(PassiveBuffAuras.LeagueDamageOverTimeMorePct, get) * CrusadeMore(get);
+        // An active league bonus replaces Pandemic only.
+        * (get(PassiveBuffAuras.LeagueDamageOverTimeMorePct) is int league and not 0
+            ? Math.Max(0d, 1 + league / 100d)
+            : More(Stat.TricksterDamageOverTimePlusPctFinal, get))
+        * CrusadeMore(get);
 
     public static double SkillDotMore(DamageType type, Func<uint, int> get) =>
         SkillDotMore(type, get, spell: false, includeCharges: true);
