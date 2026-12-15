@@ -175,6 +175,7 @@ public static class FlaskGrounds
         public int ActionSpeedPct { get; init; }
         public bool GrantsCurseImmunity { get; init; }
         public int LifeRegenerationPerMinutePct { get; init; } = DefaultConsecratedRegenPerMinutePct;
+        public bool TracksEnemyDamage { get; init; }
         public int AdditionalLingerMs { get; init; }
         public int MaximumChaosResistance { get; init; }
         public bool GrantsShieldRegeneration { get; init; }
@@ -197,6 +198,7 @@ public static class FlaskGrounds
     /// stands on consecrated ground (its buff id), and the consecrated ground around him while stationary.</summary>
     public sealed class State
     {
+        public bool TrackingEnemyDamage { get; set; }
         readonly List<Ground> _grounds = [];
         readonly Dictionary<uint, ushort> _blinded = [];
         readonly Dictionary<uint, (ushort Buff, double LastCovered, bool Malediction)> _profane = [];

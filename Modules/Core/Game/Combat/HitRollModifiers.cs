@@ -16,6 +16,8 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
     public int DoubleDamageVsBleedingChance { get; init; }
     int DoubleStrikeDoubleDamageVsBleedingChance { get; init; }
     public int MoreAreaDamageChance { get; init; }
+    int AreaRollChance { get; init; }
+    int AreaRollMore { get; init; }
     public bool AreaHit { get; init; }
     public int ExtraChaos25Chance { get; init; }
     public int ExtraChaos50Chance { get; init; }
@@ -56,6 +58,8 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
             DoubleDamageVsBleedingChance = Read(Stat.ChanceToDealDoubleDamagePctVsBleedingEnemies),
             EnfeebleDamageMorePct = Read(Stat.EnfeebleDamagePlusPctFinal),
             DoubleStrikeDoubleDamageVsBleedingChance = Read(Stat.DoubleStrikeChanceToDealDoubleDamagePctVsBleedingEnemies),
+            AreaRollChance = Read(PassiveBuffAuras.AreaRollChance),
+            AreaRollMore = Read(PassiveBuffAuras.AreaRollMore),
             MoreAreaDamageChance = Read(Stat.PctChanceToDeal150PctAreaDamagePlusPctFinal),
             ExtraChaos25Chance = Read(Stat.PctChanceToGain25PctNonChaosDamageToAddAsChaosDamage),
             ExtraChaos50Chance = Read(Stat.PctChanceToGain50PctNonChaosDamageToAddAsChaosDamage),
@@ -311,8 +315,14 @@ public readonly record struct HitRollModifiers(int DamageExtraRolls = 0, int Ene
         return areaMore == 1 ? hit : hit.Scale(areaMore);
     }
 
-    double RollAreaMoreFactor(Random random) =>
-        AreaHit && MoreAreaDamageChance > 0 && RandomRolls.Chance(MoreAreaDamageChance, 100, random) ? 1.5 : 1.0;
+    double RollAreaMoreFactor(Random random)
+    {
+        if (!AreaHit) return 1;
+        double factor = MoreAreaDamageChance > 0 && RandomRolls.Chance(MoreAreaDamageChance, 100, random) ? 1.5 : 1;
+        if (AreaRollChance > 0 && AreaRollMore != 0 && RandomRolls.Chance(AreaRollChance, 100, random))
+            factor *= Math.Max(0, 1 + AreaRollMore / 100d);
+        return factor;
+    }
 
     // Harness the Void: each chance rolls on its own and the hit gains the sum of the rolled percentages, before the
     // damage roll. PlayerHitDamage.Resolve put the modified chaos of a 100% gain on the packet (zero when prohibited).

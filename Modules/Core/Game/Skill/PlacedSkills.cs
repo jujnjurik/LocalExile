@@ -402,6 +402,14 @@ public static partial class Game
         Stat.SupportAdditionalTrapMinePctChanceFor2AdditionalTrapMine,
         Stat.SupportAdditionalTrapMinePctChanceFor3AdditionalTrapMine,
     ];
+    internal static int RollPlacementExtras(Func<uint, int> get, bool mine, Random random)
+    {
+        int extra = SwiftAssemblyExtra(get, random);
+        if (!mine) return extra + (RandomRolls.Chance(get(Stat.ChanceToThrow4AdditionalTrapsPct), 100, random) ? 4 : 0);
+        int chance = get(Stat.ChanceToPlaceAnAdditionalMinePct);
+        return extra + (chance > 0 && RandomRolls.Chance(chance, 100, random) ? 1 : 0);
+    }
+
     public static int SwiftAssemblyExtra(Func<uint, int> get, Random random)
     {
         int total = 0;
@@ -525,12 +533,8 @@ public static partial class Game
         };
     }
 
-    static int AdditionalPlacedCopies(Func<uint, int> get, bool mine, Random random)
-    {
-        int extra = SwiftAssemblyExtra(get, random);
-        if (!mine && RandomRolls.Chance(get(Stat.ChanceToThrow4AdditionalTrapsPct), 100, random)) extra += 4;
-        return extra;
-    }
+    static int AdditionalPlacedCopies(Func<uint, int> get, bool mine, Random random) =>
+        RollPlacementExtras(get, mine, random);
 
     static VaalUseReservation? PlanVaalSkeletonPlacement(Player player, VaalUseReservation use, bool mine)
     {
@@ -564,7 +568,8 @@ public static partial class Game
             if (!PlacedCastAdmissionCurrentLocked(player, admission, gem, recovery)) return false;
             var playerStats = CharacterPlayerStats(player);
             int Get(uint n) => GolemStat(gem.Stats, n) + GolemStat(playerStats, n);
-            randomExtra = vaalUse?.PlacedCopies is null ? AdditionalPlacedCopies(Get, admission.Mine, AreaRng(player)) : 0;
+            // Keep the same random count for both capacity removal and release.
+            randomExtra = vaalUse?.PlacedCopies is null ? RollPlacementExtras(Get, admission.Mine, AreaRng(player)) : 0;
             seconds = PlacedThrowActionSeconds(player, gem.Effect, Get, admission.Mine);
         }
         // The oldest traps or mines over the limit go when the throw starts, in a packet of their own. Removed in the
